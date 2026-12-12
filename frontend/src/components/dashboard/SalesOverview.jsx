@@ -2,7 +2,6 @@
 import {
   Box,
   Card,
-  Stack,
   Typography,
   Divider,
 } from "@mui/material";
@@ -58,135 +57,145 @@ function SalesOverview() {
     <Card
       variant="outlined"
       sx={{
-        borderRadius: 3,
+        width: "100%",
+        borderRadius: "16px",
         boxShadow: "none",
-        p: { xs: 2.5, sm: 3, lg: 4 },
+        p: { xs: 2, sm: 3 },
       }}
     >
-      <Stack spacing={3}>
-        {/* Section Heading */}
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
+      {/* Section Header */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) auto",
+          alignItems: "center",
+          width: "100%",
+          gap: 2,
+          mb: 2.5,
+        }}
+      >
+        <Typography
+          variant="subtitle2"
+          color="text.secondary"
+          fontWeight={500}
         >
-          <Typography
-            variant="subtitle2"
-            color="text.secondary"
-            fontWeight={500}
-          >
-            {t("dashboard.todayPerformance")}
-          </Typography>
+          {t("dashboard.todayPerformance")}
+        </Typography>
 
-          <Box
-            sx={{
-              width: 42,
-              height: 42,
-              borderRadius: 2.5,
-              backgroundColor: "primary.light",
-              color: "primary.dark",
-              display: "grid",
-              placeItems: "center",
-              flexShrink: 0,
-            }}
-          >
-            <TrendingUpRoundedIcon />
-          </Box>
-        </Stack>
-
-        {/* Main Sales Figure */}
-        <Box>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ mb: 1 }}
-          >
-            {t("dashboard.todaySales")}
-          </Typography>
-
-          <Typography
-            sx={{
-              fontSize: {
-                xs: "2rem",
-                sm: "2.5rem",
-                lg: "3rem",
-              },
-              fontWeight: 700,
-              letterSpacing: "-0.04em",
-              lineHeight: 1.2,
-              color: "primary.dark",
-              fontVariantNumeric: "tabular-nums",
-              overflowWrap: "anywhere",
-            }}
-          >
-            {formatCurrency(
-              summary?.todaySalesPaise ?? 0
-            )}
-          </Typography>
-        </Box>
-
-        <Divider />
-
-        {/* Secondary Statistics */}
+        {/* Right Aligned Trending Icon */}
         <Box
           sx={{
+            width: 40,
+            height: 40,
+            justifySelf: "end",
+            borderRadius: "10px",
+            backgroundColor: "primary.light",
+            color: "primary.dark",
             display: "grid",
-            gridTemplateColumns:
-              "repeat(3, minmax(0, 1fr))",
-
-            gap: { xs: 1, sm: 3 },
+            placeItems: "center",
           }}
         >
-          {stats.map((stat) => {
-            const Icon = stat.icon;
-
-            return (
-              <Box key={stat.id} sx={{ minWidth: 0 }}>
-                <Icon
-                  sx={{
-                    fontSize: 19,
-                    color: stat.warning
-                      ? "warning.main"
-                      : "text.secondary",
-                    mb: 0.75,
-                  }}
-                />
-
-                <Typography
-                  color="text.secondary"
-                  sx={{
-                    fontSize: {
-                      xs: "0.7rem",
-                      sm: "0.8rem",
-                    },
-                    mb: 0.75,
-                  }}
-                >
-                  {stat.label}
-                </Typography>
-
-                <Typography
-                  sx={{
-                    fontSize: {
-                      xs: "1.35rem",
-                      sm: "1.75rem",
-                    },
-                    fontWeight: 600,
-                    letterSpacing: "-0.025em",
-                    color: stat.warning
-                      ? "warning.dark"
-                      : "text.primary",
-                    fontVariantNumeric: "tabular-nums",
-                    overflowWrap: "anywhere",
-                  }}
-                >
-                  {stat.value}
-                </Typography>
-              </Box>
-            );
-          })}
+          <TrendingUpRoundedIcon />
         </Box>
-      </Stack>
+      </Box>
+
+      {/* Main Sales Amount */}
+      <Box sx={{ mb: 3 }}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mb: 0.75 }}
+        >
+          {t("dashboard.todaySales")}
+        </Typography>
+
+        <Typography
+          sx={{
+            fontSize: {
+              xs: "2rem",
+              sm: "2.5rem",
+            },
+            fontWeight: 700,
+            letterSpacing: "-0.04em",
+            lineHeight: 1.2,
+            color: "primary.dark",
+            fontVariantNumeric: "tabular-nums",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {formatCurrency(
+            summary?.todaySalesPaise ?? 0
+          )}
+        </Typography>
+      </Box>
+
+      <Divider />
+
+      {/* Secondary Statistics */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns:
+            "repeat(3, minmax(0, 1fr))",
+          gap: { xs: 1, sm: 3 },
+          pt: 2.5,
+        }}
+      >
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+
+          return (
+            <Box
+              key={stat.id}
+              sx={{
+                minWidth: 0,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "flex-start",
+                gap: 0.75,
+              }}
+            >
+              <Icon
+                sx={{
+                  fontSize: 20,
+                  color: stat.warning
+                    ? "warning.main"
+                    : "text.secondary",
+                }}
+              />
+
+              <Typography
+                color="text.secondary"
+                sx={{
+                  fontSize: {
+                    xs: "0.7rem",
+                    sm: "0.8rem",
+                  },
+                }}
+              >
+                {stat.label}
+              </Typography>
+
+              <Typography
+                sx={{
+                  fontSize: {
+                    xs: "1.3rem",
+                    sm: "1.6rem",
+                  },
+                  fontWeight: 600,
+                  color: stat.warning
+                    ? "warning.dark"
+                    : "text.primary",
+                  fontVariantNumeric: "tabular-nums",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {stat.value}
+              </Typography>
+            </Box>
+          );
+        })}
+      </Box>
     </Card>
   );
 }

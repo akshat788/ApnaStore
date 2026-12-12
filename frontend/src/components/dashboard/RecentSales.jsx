@@ -2,7 +2,6 @@
 import {
   Box,
   Card,
-  Stack,
   Typography,
   Button,
   Divider,
@@ -34,12 +33,12 @@ function RecentSales() {
     .slice(0, 5);
 
   const formatDate = (value) => {
-    if (!value) return "—";
+    if (!value) return "-";
 
     const date = new Date(value);
 
     if (Number.isNaN(date.getTime())) {
-      return "—";
+      return "-";
     }
 
     return new Intl.DateTimeFormat(
@@ -60,66 +59,97 @@ function RecentSales() {
     <Card
       variant="outlined"
       sx={{
-        borderRadius: 3,
+        width: "100%",
+        borderRadius: "16px",
         boxShadow: "none",
       }}
     >
       {/* Section Header */}
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        spacing={1}
-        sx={{ p: { xs: 2, sm: 3 } }}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) auto",
+          alignItems: "center",
+          width: "100%",
+          gap: 1,
+          p: { xs: 2, sm: 2.5 },
+          boxSizing: "border-box",
+        }}
       >
         <Typography
           component="h2"
           variant="h6"
           fontWeight={600}
+          sx={{
+            minWidth: 0,
+            fontSize: {
+              xs: "1rem",
+              sm: "1.125rem",
+            },
+          }}
         >
           {t("dashboard.recentSales")}
         </Typography>
 
+        {/* Right Aligned View All Button */}
         <Button
           size="small"
           endIcon={<ArrowForwardRoundedIcon />}
           onClick={() => navigate("/sales")}
           sx={{
+            justifySelf: "end",
+            width: "fit-content",
+            height: 36,
+            minHeight: 36,
+            maxHeight: 36,
+            px: 1,
+            py: 0,
+            borderRadius: "8px",
             whiteSpace: "nowrap",
-            flexShrink: 0,
             color: "primary.dark",
+            fontWeight: 600,
+
+            "&:hover": {
+              backgroundColor: "primary.light",
+            },
           }}
         >
           {t("dashboard.viewAll")}
         </Button>
-      </Stack>
+      </Box>
 
       <Divider />
 
       {/* Empty State */}
       {recentBills.length === 0 ? (
-        <Stack
-          spacing={1.5}
-          alignItems="center"
-          textAlign="center"
+        <Box
           sx={{
-            px: 3,
-            py: { xs: 4, sm: 6 },
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            textAlign: "center",
+            width: "100%",
+            gap: 1,
+            minHeight: 180,
+            px: 2,
+            py: 3,
           }}
         >
           <Box
             sx={{
-              width: 56,
-              height: 56,
-              borderRadius: 3,
+              width: 48,
+              height: 48,
+              borderRadius: "12px",
               backgroundColor: "background.default",
               color: "text.secondary",
               display: "grid",
               placeItems: "center",
+              mb: 0.5,
             }}
           >
             <ReceiptLongOutlinedIcon
-              sx={{ fontSize: 28 }}
+              sx={{ fontSize: 25 }}
             />
           </Box>
 
@@ -133,71 +163,83 @@ function RecentSales() {
           <Typography
             variant="body2"
             color="text.secondary"
-            sx={{ maxWidth: 280 }}
+            sx={{
+              maxWidth: 280,
+              textAlign: "center",
+            }}
           >
             {t("dashboard.noSalesDescription")}
           </Typography>
-        </Stack>
+        </Box>
       ) : (
-        <Stack divider={<Divider />}>
-          {recentBills.map((bill) => (
-            <Stack
-              key={bill._id || bill.billNumber}
-              direction="row"
-              alignItems="center"
-              spacing={1.5}
-              sx={{
-                px: { xs: 2, sm: 3 },
-                py: 2,
-              }}
-            >
+        /* Recent Transactions */
+        <Box>
+          {recentBills.map((bill, index) => (
+            <Box key={bill._id || bill.billNumber}>
+              {index > 0 && <Divider />}
+
               <Box
                 sx={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 2,
-                  backgroundColor: "primary.light",
-                  color: "primary.dark",
                   display: "grid",
-                  placeItems: "center",
-                  flexShrink: 0,
+                  gridTemplateColumns:
+                    "auto minmax(0, 1fr) auto",
+                  alignItems: "center",
+                  gap: 1.5,
+                  px: { xs: 2, sm: 3 },
+                  py: 2,
                 }}
               >
-                <ReceiptLongOutlinedIcon
-                  fontSize="small"
-                />
-              </Box>
+                {/* Bill Icon */}
+                <Box
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: "10px",
+                    backgroundColor: "primary.light",
+                    color: "primary.dark",
+                    display: "grid",
+                    placeItems: "center",
+                  }}
+                >
+                  <ReceiptLongOutlinedIcon
+                    fontSize="small"
+                  />
+                </Box>
 
-              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                {/* Bill Information */}
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    variant="body2"
+                    fontWeight={600}
+                    noWrap
+                  >
+                    #{bill.billNumber || bill._id}
+                  </Typography>
+
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                  >
+                    {formatDate(bill.createdAt)}
+                  </Typography>
+                </Box>
+
+                {/* Bill Amount */}
                 <Typography
                   variant="body2"
                   fontWeight={600}
-                  noWrap
+                  sx={{
+                    justifySelf: "end",
+                    fontVariantNumeric: "tabular-nums",
+                    whiteSpace: "nowrap",
+                  }}
                 >
-                  #{bill.billNumber || bill._id}
-                </Typography>
-
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                >
-                  {formatDate(bill.createdAt)}
+                  {formatCurrency(bill.totalPaise)}
                 </Typography>
               </Box>
-
-              <Typography
-                variant="body2"
-                fontWeight={600}
-                sx={{
-                  flexShrink: 0,
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {formatCurrency(bill.totalPaise)}
-              </Typography>
-            </Stack>
+            </Box>
           ))}
-        </Stack>
+        </Box>
       )}
     </Card>
   );

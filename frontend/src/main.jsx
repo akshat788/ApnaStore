@@ -15,6 +15,8 @@ import "@fontsource/noto-sans-devanagari/500.css";
 import "@fontsource/noto-sans-devanagari/600.css";
 import "@fontsource/noto-sans-devanagari/700.css";
 
+import "./locales/i18n";
+
 import theme from "./theme/theme";
 import App from "./App";
 

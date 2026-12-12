@@ -8,7 +8,6 @@ import {
   CardContent,
   TextField,
   Stack,
-  Chip,
   Divider,
 } from "@mui/material";
 
@@ -16,11 +15,27 @@ import StorefrontRoundedIcon from "@mui/icons-material/StorefrontRounded";
 import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 
+import { useTranslation } from "react-i18next";
+
+import LanguageSwitcher from "./components/common/LanguageSwitcher";
+
 function App() {
+  const { t } = useTranslation();
+
   return (
     <Container maxWidth="sm">
-      <Box sx={{ py: 5 }}>
+      <Box sx={{ py: 4 }}>
         <Stack spacing={3}>
+
+          {/* Language Switcher */}
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "flex-end",
+            }}
+          >
+            <LanguageSwitcher />
+          </Box>
 
           {/* Brand Header */}
           <Box sx={{ textAlign: "center" }}>
@@ -36,15 +51,11 @@ function App() {
               color="primary.dark"
               sx={{ mt: 1 }}
             >
-              ApnaStore
+              {t("common.appName")}
             </Typography>
 
             <Typography color="text.secondary">
-              Smart Billing. Simple Management.
-            </Typography>
-
-            <Typography sx={{ mt: 1 }}>
-              अपना स्टोर, आसान बिलिंग
+              {t("common.tagline")}
             </Typography>
           </Box>
 
@@ -52,30 +63,25 @@ function App() {
           <Card>
             <CardContent>
               <Stack spacing={2}>
+
                 <Typography variant="h5">
-                  Welcome to ApnaStore
+                  {t("common.welcome")}
                 </Typography>
 
                 <Typography color="text.secondary">
-                  Your smart store management companion.
+                  {t("common.description")}
                 </Typography>
-
-                <Chip
-                  label="Theme configured"
-                  color="success"
-                  sx={{ alignSelf: "flex-start" }}
-                />
 
                 <Divider />
 
                 <TextField
-                  label="Product Name"
-                  placeholder="Search products..."
+                  label={t("products.productName")}
+                  placeholder={t("billing.searchProducts")}
                   fullWidth
                 />
 
                 <TextField
-                  label="Selling Price (₹)"
+                  label={`${t("products.sellingPrice")} (₹)`}
                   type="number"
                   fullWidth
                 />
@@ -85,7 +91,7 @@ function App() {
                   startIcon={<ReceiptLongRoundedIcon />}
                   fullWidth
                 >
-                  Generate Bill
+                  {t("billing.generateBill")}
                 </Button>
 
                 <Button
@@ -93,8 +99,9 @@ function App() {
                   startIcon={<AddRoundedIcon />}
                   fullWidth
                 >
-                  Add Product
+                  {t("products.addProduct")}
                 </Button>
+
               </Stack>
             </CardContent>
           </Card>

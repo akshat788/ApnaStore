@@ -49,6 +49,22 @@
         "khata": "Khata",
         "mobileNavigation": "Mobile Navigation"
     },
+    "header": {
+        "online": "Online",
+        "offline": "Offline",
+        "syncing": "Synchronizing",
+        "synced": "All changes synced",
+        "pendingSync": "{{count}} pending changes",
+        "syncError": "Synchronization failed",
+        "syncNotReady": "Cloud sync not configured",
+        "profile": "Profile",
+        "accountSettings": "Account Settings",
+        "manageStore": "Manage Store",
+        "logout": "Logout",
+        "guest": "Guest",
+        "staff": "Staff",
+        "owner": "Store Owner"
+    },
     "dashboard": {
         "todaySales": "Today's Sales",
         "totalBills": "Total Bills",

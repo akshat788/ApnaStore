@@ -49,6 +49,22 @@
         "khata": "उधार",
         "mobileNavigation": "मोबाइल नेविगेशन"
     },
+    "header": {
+        "online": "ऑनलाइन",
+        "offline": "ऑफलाइन",
+        "syncing": "डेटा सिंक हो रहा है",
+        "synced": "सभी बदलाव सिंक हो गए",
+        "pendingSync": "{{count}} बदलाव बाकी हैं",
+        "syncError": "डेटा सिंक नहीं हो पाया",
+        "syncNotReady": "क्लाउड सिंक अभी उपलब्ध नहीं है",
+        "profile": "प्रोफाइल",
+        "accountSettings": "खाता सेटिंग्स",
+        "manageStore": "दुकान प्रबंधन",
+        "logout": "लॉग आउट",
+        "guest": "अतिथि",
+        "staff": "कर्मचारी",
+        "owner": "दुकान मालिक"
+    },
     "dashboard": {
         "todaySales": "आज की बिक्री",
         "totalBills": "कुल बिल",

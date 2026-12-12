@@ -38,7 +38,14 @@
         "expenses": "Expenses",
         "settings": "Settings",
         "more": "More",
-        "logout": "Logout"
+        "logout": "Logout",
+        "storeManagement": "Store Management",
+        "storeOwner": "Store Owner",
+        "administrator": "Administrator",
+        "openMenu": "Open Menu",
+        "closeMenu": "Close Menu",
+        "hideSidebar": "Hide Sidebar",
+        "showSidebar": "Show Sidebar"
     },
     "dashboard": {
         "todaySales": "Today's Sales",

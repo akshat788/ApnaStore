@@ -38,7 +38,14 @@
         "expenses": "खर्चे",
         "settings": "सेटिंग्स",
         "more": "और विकल्प",
-        "logout": "लॉग आउट"
+        "logout": "लॉग आउट",
+        "storeManagement": "दुकान प्रबंधन",
+        "storeOwner": "दुकान मालिक",
+        "administrator": "प्रबंधक",
+        "openMenu": "मेनू खोलें",
+        "closeMenu": "मेनू बंद करें",
+        "hideSidebar": "साइडबार छिपाएं",
+        "showSidebar": "साइडबार दिखाएं"
     },
     "dashboard": {
         "todaySales": "आज की बिक्री",

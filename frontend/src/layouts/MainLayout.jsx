@@ -1,99 +1,212 @@
 
+import { useEffect } from "react";
+
 import {
   Box,
+  AppBar,
+  Toolbar,
   Typography,
+  IconButton,
   Stack,
-  Button,
-  Divider,
+  Tooltip,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
 
-import { Outlet, NavLink } from "react-router-dom";
+import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
+import MenuOpenRoundedIcon from "@mui/icons-material/MenuOpenRounded";
+
+import { Outlet, useLocation } from "react-router-dom";
+
+import {
+  useDispatch,
+  useSelector,
+} from "react-redux";
+
 import { useTranslation } from "react-i18next";
+
+import Sidebar from "../components/navigation/Sidebar";
 
 import LanguageSwitcher from "../components/common/LanguageSwitcher";
 
-const navigationItems = [
-  { path: "/dashboard", label: "navigation.dashboard" },
-  { path: "/billing", label: "navigation.billing" },
-  { path: "/products", label: "navigation.products" },
-  { path: "/inventory", label: "navigation.inventory" },
-  { path: "/sales", label: "navigation.sales" },
-  { path: "/customers", label: "navigation.customers" },
-  { path: "/expenses", label: "navigation.expenses" },
-  { path: "/settings", label: "navigation.settings" },
-];
+import {
+  toggleSidebar,
+  toggleDesktopSidebar,
+  setSidebarOpen,
+} from "../features/settings/settingsSlice";
+
+import {
+  navigationItems,
+  HEADER_HEIGHT,
+} from "../components/navigation/navigationConfig";
 
 function MainLayout() {
+  const theme = useTheme();
+  const dispatch = useDispatch();
+  const location = useLocation();
   const { t } = useTranslation();
 
+  const isDesktop = useMediaQuery(
+    theme.breakpoints.up("md")
+  );
+
+  const { sidebarOpen, desktopSidebarOpen } =
+    useSelector((state) => state.settings);
+
+  const isSidebarVisible = isDesktop
+    ? desktopSidebarOpen
+    : sidebarOpen;
+
+  // Remember desktop sidebar preference
+  useEffect(() => {
+    localStorage.setItem(
+      "apnastore_sidebar",
+      String(desktopSidebarOpen)
+    );
+  }, [desktopSidebarOpen]);
+
+  // Close mobile drawer when changing screen size
+  useEffect(() => {
+    if (isDesktop) {
+      dispatch(setSidebarOpen(false));
+    }
+  }, [isDesktop, dispatch]);
+
+  const handleSidebarToggle = () => {
+    if (isDesktop) {
+      dispatch(toggleDesktopSidebar());
+    } else {
+      dispatch(toggleSidebar());
+    }
+  };
+
+  const currentPage = navigationItems.find(
+    (item) =>
+      location.pathname === item.path ||
+      location.pathname.startsWith(`${item.path}/`)
+  );
+
+  const pageTitle = currentPage
+    ? t(currentPage.label)
+    : "ApnaStore";
+
+  const toggleLabel = isSidebarVisible
+    ? t("navigation.hideSidebar")
+    : t("navigation.showSidebar");
+
   return (
-    <Box sx={{ minHeight: "100vh" }}>
-      {/* Temporary Header */}
+    <Box
+      sx={{
+        display: "flex",
+        minHeight: "100dvh",
+        backgroundColor: "background.default",
+      }}
+    >
+      {/* Responsive Sidebar */}
+      <Sidebar />
+
+      {/* Main Application Area */}
       <Box
         sx={{
-          backgroundColor: "background.paper",
-          px: { xs: 2, md: 4 },
-          py: 2,
-          borderBottom: "1px solid",
-          borderColor: "divider",
+          flexGrow: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
         }}
       >
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-        >
-          <Typography
-            variant="h4"
-            color="primary.dark"
-            fontWeight={700}
-          >
-            ApnaStore
-          </Typography>
-
-          <LanguageSwitcher />
-        </Stack>
-
-        <Divider sx={{ my: 2 }} />
-
-        {/* Temporary Navigation */}
-        <Box
+        {/* Responsive Header */}
+        <AppBar
+          position="sticky"
+          elevation={0}
           sx={{
-            display: "flex",
-            gap: 1,
-            overflowX: "auto",
+            backgroundColor: "background.paper",
+            color: "text.primary",
+            borderBottom: "1px solid",
+            borderColor: "divider",
           }}
         >
-          {navigationItems.map((item) => (
-            <Button
-              key={item.path}
-              component={NavLink}
-              to={item.path}
-              sx={{
-                whiteSpace: "nowrap",
-                flexShrink: 0,
-                color: "text.secondary",
-
-                "&.active": {
-                  backgroundColor: "primary.light",
+          <Toolbar
+            disableGutters
+            sx={{
+              minHeight: `${HEADER_HEIGHT}px !important`,
+              px: { xs: 1.5, sm: 2, md: 3 },
+              gap: { xs: 1, sm: 2 },
+            }}
+          >
+            {/* Sidebar Toggle Button */}
+            <Tooltip title={toggleLabel}>
+              <IconButton
+                aria-label={toggleLabel}
+                aria-expanded={isSidebarVisible}
+                onClick={handleSidebarToggle}
+                sx={{
+                  flexShrink: 0,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 2,
                   color: "primary.dark",
+                  backgroundColor: "primary.light",
+
+                  "&:hover": {
+                    backgroundColor: "primary.light",
+                  },
+                }}
+              >
+                {isSidebarVisible ? (
+                  <MenuOpenRoundedIcon />
+                ) : (
+                  <MenuRoundedIcon />
+                )}
+              </IconButton>
+            </Tooltip>
+
+            {/* Current Page Title */}
+            <Typography
+              variant="h6"
+              noWrap
+              sx={{
+                flexGrow: 1,
+                minWidth: 0,
+                fontWeight: 600,
+                fontSize: {
+                  xs: "1rem",
+                  sm: "1.125rem",
                 },
               }}
             >
-              {t(item.label)}
-            </Button>
-          ))}
-        </Box>
-      </Box>
+              {pageTitle}
+            </Typography>
 
-      {/* Page Content */}
-      <Box
-        component="main"
-        sx={{
-          p: { xs: 2, md: 4 },
-        }}
-      >
-        <Outlet />
+            {/* Language Switcher */}
+            <Stack
+              direction="row"
+              alignItems="center"
+              sx={{
+                flexShrink: 0,
+              }}
+            >
+              <LanguageSwitcher />
+            </Stack>
+          </Toolbar>
+        </AppBar>
+
+        {/* Page Content */}
+        <Box
+          component="main"
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+            width: "100%",
+            p: {
+              xs: 1.5,
+              sm: 2.5,
+              md: 3,
+              lg: 4,
+            },
+          }}
+        >
+          <Outlet />
+        </Box>
       </Box>
     </Box>
   );

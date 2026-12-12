@@ -4,7 +4,14 @@ import { createSlice } from "@reduxjs/toolkit";
 const initialState = {
   storeName: "ApnaStore",
   currency: "INR",
+
+  // Mobile drawer
   sidebarOpen: false,
+
+  // Desktop sidebar
+  desktopSidebarOpen:
+    localStorage.getItem("apnastore_sidebar") !== "false",
+
   isOnline: navigator.onLine,
   syncStatus: "idle",
   pendingSyncCount: 0,
@@ -27,6 +34,11 @@ const settingsSlice = createSlice({
       state.sidebarOpen = action.payload;
     },
 
+    toggleDesktopSidebar: (state) => {
+      state.desktopSidebarOpen =
+        !state.desktopSidebarOpen;
+    },
+
     setOnlineStatus: (state, action) => {
       state.isOnline = action.payload;
     },
@@ -45,6 +57,7 @@ export const {
   setStoreName,
   toggleSidebar,
   setSidebarOpen,
+  toggleDesktopSidebar,
   setOnlineStatus,
   setSyncStatus,
   setPendingSyncCount,

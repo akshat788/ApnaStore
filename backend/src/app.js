@@ -14,10 +14,18 @@ import {
   errorHandler,
 } from "./middleware/errorMiddleware.js";
 
+import {
+  securityHeaders,
+  apiLimiter,
+} from "./middleware/securityMiddleware.js";
+
 const app = express();
 
-// Disable Express identification header
+// Disable Express identification
 app.disable("x-powered-by");
+
+// Security headers
+app.use(securityHeaders);
 
 // Allowed frontend origins
 const allowedOrigins = (
@@ -48,7 +56,18 @@ app.use(
   })
 );
 
-// Parse incoming JSON requests
+// Development request logging
+if (process.env.NODE_ENV === "development") {
+  app.use(morgan("dev"));
+}
+
+// Health check
+app.use("/api/health", healthRoutes);
+
+// Rate limiting for business APIs
+app.use("/api", apiLimiter);
+
+// Parse JSON requests
 app.use(
   express.json({
     limit: "1mb",
@@ -62,11 +81,6 @@ app.use(
     limit: "1mb",
   })
 );
-
-// Request logging
-if (process.env.NODE_ENV === "development") {
-  app.use(morgan("dev"));
-}
 
 // Root route
 app.get("/", (req, res) => {
@@ -83,9 +97,6 @@ app.get("/", (req, res) => {
   );
 });
 
-// API routes
-app.use("/api/health", healthRoutes);
-
 // Future API routes
 // app.use("/api/auth", authRoutes);
 // app.use("/api/products", productRoutes);
@@ -96,7 +107,7 @@ app.use("/api/health", healthRoutes);
 // app.use("/api/expenses", expenseRoutes);
 // app.use("/api/settings", settingsRoutes);
 
-// Handle unknown routes
+// Unknown routes
 app.use(notFound);
 
 // Centralized error handling

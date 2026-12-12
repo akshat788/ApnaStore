@@ -1,4 +1,4 @@
-
+import ReduxTest from "./components/common/ReduxTest";
 import {
   Box,
   Container,
@@ -114,7 +114,7 @@ function App() {
           >
             ApnaStore © {new Date().getFullYear()}
           </Typography>
-
+          <ReduxTest />
         </Stack>
       </Box>
     </Container>

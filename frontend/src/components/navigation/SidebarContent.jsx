@@ -42,61 +42,83 @@ function SidebarContent({
       {/* Brand Section */}
       <Box
         sx={{
+          position: "relative",
           px: compact ? 1 : 2.5,
           py: 3,
+          pr: mobile ? 6.5 : compact ? 1 : 2.5,
+          flexShrink: 0,
         }}
       >
         <Stack
           direction="row"
           alignItems="center"
           justifyContent={
-            compact ? "center" : "space-between"
+            compact ? "center" : "flex-start"
           }
-          spacing={1}
+          spacing={1.2}
         >
-          <Stack
-            direction="row"
-            alignItems="center"
-            spacing={1.2}
+          {/* Store Logo */}
+          <Box
+            sx={{
+              width: 42,
+              height: 42,
+              flexShrink: 0,
+              borderRadius: 2.5,
+              backgroundColor: "primary.main",
+              color: "#FFFFFF",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
-            <Box
+            <StorefrontRoundedIcon />
+          </Box>
+
+          {/* Application Name */}
+          {!compact && (
+            <Typography
+              variant="h5"
+              fontWeight={700}
+              color="primary.dark"
+              noWrap
               sx={{
-                width: 42,
-                height: 42,
-                flexShrink: 0,
-                borderRadius: 2.5,
-                backgroundColor: "primary.main",
-                color: "#FFFFFF",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
+                fontSize: mobile
+                  ? "1.1rem"
+                  : "1.125rem",
+                minWidth: 0,
               }}
             >
-              <StorefrontRoundedIcon />
-            </Box>
-
-            {!compact && (
-              <Typography
-                variant="h5"
-                fontWeight={700}
-                color="primary.dark"
-                noWrap
-              >
-                ApnaStore
-              </Typography>
-            )}
-          </Stack>
-
-          {mobile && (
-            <IconButton
-              onClick={onClose}
-              aria-label={t("navigation.closeMenu")}
-              size="small"
-            >
-              <CloseRoundedIcon />
-            </IconButton>
+              ApnaStore
+            </Typography>
           )}
         </Stack>
+
+        {/* Mobile Close Button */}
+        {mobile && (
+          <IconButton
+            onClick={onClose}
+            aria-label={t("navigation.closeMenu")}
+            sx={{
+              position: "absolute",
+              top: "50%",
+              right: 8,
+              transform: "translateY(-50%)",
+              width: 42,
+              height: 42,
+              color: "text.secondary",
+              borderRadius: 2,
+
+              "&:hover": {
+                backgroundColor: "primary.light",
+                color: "primary.dark",
+              },
+            }}
+          >
+            <CloseRoundedIcon
+              sx={{ fontSize: 22 }}
+            />
+          </IconButton>
+        )}
       </Box>
 
       {/* Section Label */}
@@ -147,9 +169,11 @@ function SidebarContent({
                   mb: 0.7,
                   px: compact ? 1 : 1.8,
                   borderRadius: 2,
+
                   justifyContent: compact
                     ? "center"
                     : "flex-start",
+
                   color: "text.secondary",
 
                   "&:hover": {

@@ -16,7 +16,10 @@ import {
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
 import MenuOpenRoundedIcon from "@mui/icons-material/MenuOpenRounded";
 
-import { Outlet, useLocation } from "react-router-dom";
+import {
+  Outlet,
+  useLocation,
+} from "react-router-dom";
 
 import {
   useDispatch,
@@ -26,6 +29,10 @@ import {
 import { useTranslation } from "react-i18next";
 
 import Sidebar from "../components/navigation/Sidebar";
+
+import MobileBottomNav, {
+  MOBILE_NAV_HEIGHT,
+} from "../components/navigation/MobileBottomNav";
 
 import LanguageSwitcher from "../components/common/LanguageSwitcher";
 
@@ -50,8 +57,10 @@ function MainLayout() {
     theme.breakpoints.up("md")
   );
 
-  const { sidebarOpen, desktopSidebarOpen } =
-    useSelector((state) => state.settings);
+  const {
+    sidebarOpen,
+    desktopSidebarOpen,
+  } = useSelector((state) => state.settings);
 
   const isSidebarVisible = isDesktop
     ? desktopSidebarOpen
@@ -65,12 +74,17 @@ function MainLayout() {
     );
   }, [desktopSidebarOpen]);
 
-  // Close mobile drawer when changing screen size
+  // Close mobile drawer on desktop
   useEffect(() => {
     if (isDesktop) {
       dispatch(setSidebarOpen(false));
     }
   }, [isDesktop, dispatch]);
+
+  // Close mobile drawer when route changes
+  useEffect(() => {
+    dispatch(setSidebarOpen(false));
+  }, [location.pathname, dispatch]);
 
   const handleSidebarToggle = () => {
     if (isDesktop) {
@@ -181,25 +195,31 @@ function MainLayout() {
             <Stack
               direction="row"
               alignItems="center"
-              sx={{
-                flexShrink: 0,
-              }}
+              sx={{ flexShrink: 0 }}
             >
               <LanguageSwitcher />
             </Stack>
           </Toolbar>
         </AppBar>
 
-        {/* Page Content */}
+        {/* Current Page Content */}
         <Box
           component="main"
           sx={{
             flexGrow: 1,
             minWidth: 0,
             width: "100%",
+
             p: {
               xs: 1.5,
               sm: 2.5,
+              md: 3,
+              lg: 4,
+            },
+
+            pb: {
+              xs: `calc(${MOBILE_NAV_HEIGHT}px + 16px + env(safe-area-inset-bottom, 0px))`,
+              sm: `calc(${MOBILE_NAV_HEIGHT}px + 20px + env(safe-area-inset-bottom, 0px))`,
               md: 3,
               lg: 4,
             },
@@ -208,6 +228,9 @@ function MainLayout() {
           <Outlet />
         </Box>
       </Box>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav />
     </Box>
   );
 }

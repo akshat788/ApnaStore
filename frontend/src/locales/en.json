@@ -45,7 +45,9 @@
         "openMenu": "Open Menu",
         "closeMenu": "Close Menu",
         "hideSidebar": "Hide Sidebar",
-        "showSidebar": "Show Sidebar"
+        "showSidebar": "Show Sidebar",
+        "khata": "Khata",
+        "mobileNavigation": "Mobile Navigation"
     },
     "dashboard": {
         "todaySales": "Today's Sales",

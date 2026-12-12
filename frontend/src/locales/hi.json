@@ -45,7 +45,9 @@
         "openMenu": "मेनू खोलें",
         "closeMenu": "मेनू बंद करें",
         "hideSidebar": "साइडबार छिपाएं",
-        "showSidebar": "साइडबार दिखाएं"
+        "showSidebar": "साइडबार दिखाएं",
+        "khata": "उधार",
+        "mobileNavigation": "मोबाइल नेविगेशन"
     },
     "dashboard": {
         "todaySales": "आज की बिक्री",

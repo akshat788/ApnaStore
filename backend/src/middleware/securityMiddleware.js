@@ -1,6 +1,6 @@
 
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 // Security headers
 export const securityHeaders = helmet();

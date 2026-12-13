@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import validateEnv from "./config/env.js";
 import app from "./app.js";
 import connectDB from "./config/db.js";
+import "./models/index.js";
 
 const PORT = Number(process.env.PORT || 5000);
 

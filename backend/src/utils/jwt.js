@@ -1,23 +1,21 @@
 
 import jwt from "jsonwebtoken";
 
-const JWT_ISSUER = "apnastore-api";
-const JWT_AUDIENCE = "apnastore-client";
-
 export const generateAccessToken = (user) => {
   return jwt.sign(
     {
       storeId: user.storeId.toString(),
       role: user.role,
       type: "access",
+      tokenVersion: user.tokenVersion ?? 0,
     },
     process.env.JWT_SECRET,
     {
       subject: user._id.toString(),
       expiresIn: process.env.JWT_EXPIRES_IN || "7d",
       algorithm: "HS256",
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
+      issuer: "apnastore-api",
+      audience: "apnastore-client",
     }
   );
 };
@@ -28,16 +26,19 @@ export const verifyAccessToken = (token) => {
     process.env.JWT_SECRET,
     {
       algorithms: ["HS256"],
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
+      issuer: "apnastore-api",
+      audience: "apnastore-client",
     }
   );
 
   if (
     typeof decoded !== "object" ||
+    decoded === null ||
     decoded.type !== "access" ||
     !decoded.sub ||
-    !decoded.storeId
+    !decoded.storeId ||
+    !Number.isSafeInteger(decoded.tokenVersion) ||
+    decoded.tokenVersion < 0
   ) {
     throw new jwt.JsonWebTokenError(
       "Invalid access token"

@@ -20,7 +20,7 @@ import {
 
 const router = Router();
 
-// Public routes
+// Authenticate user
 router.post(
   "/login",
   authLimiter,
@@ -28,7 +28,7 @@ router.post(
   login
 );
 
-// Protected routes
+// Retrieve authenticated user profile
 router.get(
   "/me",
   protect,

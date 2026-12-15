@@ -4,11 +4,12 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test tests/*.test.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "db:init": "node src/scripts/initializeDatabase.js",
-    "setup:owner": "node src/scripts/initializeOwner.js"
+    "setup:owner": "node src/scripts/initializeOwner.js",
+    "test:integration": "node --env-file=.env.test --test --test-concurrency=1 tests/integration/*.test.js"
   },
   "keywords": [],
   "author": "",
@@ -27,6 +28,7 @@
     "morgan": "^1.12.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "3.1.11",
+    "supertest": "^7.3.2"
   }
 }

@@ -6,7 +6,7 @@ import cors from "cors";
 import morgan from "morgan";
 import authRoutes from "./routes/authRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
-
+import staffRoutes from "./routes/staffRoutes.js";
 import ApiResponse from "./utils/ApiResponse.js";
 
 import {
@@ -105,6 +105,7 @@ app.use("/api/auth", authRoutes);
 // app.use("/api/sales", salesRoutes);
 // app.use("/api/customers", customerRoutes);
 // app.use("/api/expenses", expenseRoutes);
+app.use("/api/staff", staffRoutes);
 // app.use("/api/settings", settingsRoutes);
 
 // Unknown routes

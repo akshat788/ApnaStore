@@ -124,6 +124,16 @@ const userSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Token version must be a safe integer",
+      },
+    },
   },
   {
     timestamps: true,

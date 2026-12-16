@@ -1,4 +1,3 @@
-
 import {
   Box,
   Typography,
@@ -16,10 +15,13 @@ import {
 import StorefrontRoundedIcon from "@mui/icons-material/StorefrontRounded";
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-
+import usePermissions from "../../hooks/usePermissions";
 import { NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-
+import { useSelector } from "react-redux";
+import {
+  selectCurrentStore,
+} from "../../features/auth/authSelectors";
 import { navigationItems } from "./navigationConfig";
 
 function SidebarContent({
@@ -27,7 +29,26 @@ function SidebarContent({
   mobile = false,
   onClose,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+
+  const store = useSelector(selectCurrentStore);
+
+  const storeName =
+    (i18n.resolvedLanguage?.startsWith("hi")
+      ? store?.nameHindi?.trim()
+      : "") ||
+    store?.name?.trim() ||
+    "ApnaStore";
+
+  const { user, filterNavigation } = usePermissions();
+
+  const visibleItems = filterNavigation(navigationItems);
+
+  const roleLabel = t(`header.${user?.role}`, {
+    defaultValue: user?.role === "manager"
+      ? "Manager"
+      : user?.role || "",
+  });
 
   return (
     <Box
@@ -51,10 +72,10 @@ function SidebarContent({
       >
         <Stack
           direction="row"
-          alignItems="center"
-          justifyContent={
-            compact ? "center" : "flex-start"
-          }
+          sx={{
+            alignItems: "center",
+            justifyContent: compact ? "center" : "flex-start",
+          }}
           spacing={1.2}
         >
           {/* Store Logo */}
@@ -74,23 +95,40 @@ function SidebarContent({
             <StorefrontRoundedIcon />
           </Box>
 
-          {/* Application Name */}
+          {/* Store Identity */}
           {!compact && (
-            <Typography
-              variant="h5"
-              fontWeight={700}
-              color="primary.dark"
-              noWrap
-              sx={{
-                fontSize: mobile
-                  ? "1.1rem"
-                  : "1.125rem",
-                minWidth: 0,
-              }}
-            >
-              ApnaStore
-            </Typography>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Tooltip title={storeName}>
+                <Typography
+                  variant="subtitle1"
+                  color="primary.dark"
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: mobile ? "1rem" : "0.95rem",
+                    lineHeight: 1.35,
+                    overflowWrap: "anywhere",
+                    whiteSpace: "normal",
+                  }}
+                >
+                  {storeName}
+                </Typography>
+              </Tooltip>
+
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                noWrap
+                sx={{
+                  display: "block",
+                  fontSize: "0.65rem",
+                  lineHeight: 1.5,
+                }}
+              >
+                Powered by ApnaStore
+              </Typography>
+            </Box>
           )}
+
         </Stack>
 
         {/* Mobile Close Button */}
@@ -149,7 +187,7 @@ function SidebarContent({
           minHeight: 0,
         }}
       >
-        {navigationItems.map((item) => {
+        {visibleItems.map((item) => {
           const Icon = item.icon;
 
           return (
@@ -235,12 +273,14 @@ function SidebarContent({
         <Stack
           direction="row"
           spacing={1.5}
-          alignItems="center"
-          justifyContent={
-            compact ? "center" : "flex-start"
-          }
+          sx={{
+            alignItems: "center",
+            justifyContent: compact ? "center" : "flex-start",
+          }}
         >
           <Avatar
+            src={user?.profilePicture || undefined}
+            alt={user?.name || ""}
             sx={{
               width: 40,
               height: 40,
@@ -258,14 +298,14 @@ function SidebarContent({
                 fontWeight={600}
                 noWrap
               >
-                {t("navigation.storeOwner")}
+                {user?.name || t("header.guest")}
               </Typography>
 
               <Typography
                 variant="caption"
                 color="text.secondary"
               >
-                {t("navigation.administrator")}
+                {roleLabel}
               </Typography>
             </Box>
           )}

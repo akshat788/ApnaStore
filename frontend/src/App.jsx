@@ -1,8 +1,15 @@
 
 import AppRoutes from "./routes/AppRoutes";
 
+import AuthInitializer from
+  "./components/common/AuthInitializer";
+
 function App() {
-  return <AppRoutes />;
+  return (
+    <AuthInitializer>
+      <AppRoutes />
+    </AuthInitializer>
+  );
 }
 
 export default App;

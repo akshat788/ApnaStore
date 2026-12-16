@@ -17,40 +17,133 @@ import Customers from "../pages/customers/Customers";
 import Expenses from "../pages/expenses/Expenses";
 import Settings from "../pages/settings/Settings";
 import NotFound from "../pages/NotFound";
+import Profile from "../pages/profile/Profile";
+import ProtectedRoute from "./ProtectedRoute";
+import PublicRoute from "./PublicRoute";
+import PermissionRoute from "./PermissionRoute";
 
+function ProfilePlaceholder() {
+  const { i18n } = useTranslation();
+
+  return (
+    <PagePlaceholder
+      title={
+        i18n.resolvedLanguage?.startsWith("hi")
+          ? "मेरी प्रोफ़ाइल"
+          : "My profile"
+      }
+    />
+  );
+}
 function AppRoutes() {
   return (
     <Routes>
-      {/* Default Route */}
-      <Route
-        path="/"
-        element={<Navigate to="/dashboard" replace />}
-      />
-
-      {/* Public Route */}
-      <Route path="/login" element={<Login />} />
-
-      {/* Main Application Routes */}
-      <Route element={<MainLayout />}>
-        <Route path="dashboard" element={<Dashboard />} />
-
-        <Route path="billing" element={<Billing />} />
-
-        <Route path="products" element={<Products />} />
-
-        <Route path="inventory" element={<Inventory />} />
-
-        <Route path="sales" element={<Sales />} />
-
-        <Route path="customers" element={<Customers />} />
-
-        <Route path="expenses" element={<Expenses />} />
-
-        <Route path="settings" element={<Settings />} />
+      <Route element={<PublicRoute />}>
+        <Route
+          path="/login"
+          element={<Login />}
+        />
       </Route>
 
-      {/* Invalid Route */}
-      <Route path="*" element={<NotFound />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<MainLayout />}>
+          <Route
+            index
+            element={
+              <Navigate
+                to="/dashboard"
+                replace
+              />
+            }
+          />
+
+          <Route
+            path="/dashboard"
+            element={
+              <PermissionRoute path="/dashboard">
+                <Dashboard />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/billing"
+            element={
+              <PermissionRoute path="/billing">
+                <Billing />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/products"
+            element={
+              <PermissionRoute path="/products">
+                <Products />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/inventory"
+            element={
+              <PermissionRoute path="/inventory">
+                <Inventory />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/sales"
+            element={
+              <PermissionRoute path="/sales">
+                <Sales />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/customers"
+            element={
+              <PermissionRoute path="/customers">
+                <Customers />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/expenses"
+            element={
+              <PermissionRoute path="/expenses">
+                <Expenses />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/settings"
+            element={
+              <PermissionRoute path="/settings">
+                <Settings />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/profile"
+            element={
+              <PermissionRoute path="/profile">
+                <Profile />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="*"
+            element={<NotFound />}
+          />
+        </Route>
+      </Route>
     </Routes>
   );
 }

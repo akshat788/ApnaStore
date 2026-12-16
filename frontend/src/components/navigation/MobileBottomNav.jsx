@@ -11,7 +11,7 @@ import Inventory2RoundedIcon from "@mui/icons-material/Inventory2Rounded";
 import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
 import MenuBookRoundedIcon from "@mui/icons-material/MenuBookRounded";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
-
+import usePermissions from "../../hooks/usePermissions";
 import {
   useLocation,
   useNavigate,
@@ -62,7 +62,11 @@ function MobileBottomNav() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { t } = useTranslation();
+  const { filterNavigation } = usePermissions();
 
+  const visibleItems = filterNavigation(
+    mobileNavigationItems
+  );
   const currentItem = mobileNavigationItems.find(
     (item) =>
       item.path &&
@@ -125,7 +129,7 @@ function MobileBottomNav() {
           px: 0.5,
         }}
       >
-        {mobileNavigationItems.map((item) => {
+        {visibleItems.map((item) => {
           const Icon = item.icon;
           const isBilling = item.id === "billing";
           const isActive = activeTab === item.id;
@@ -201,9 +205,9 @@ function MobileBottomNav() {
                 },
 
                 "& .MuiBottomNavigationAction-label.Mui-selected":
-                  {
-                    fontSize: "0.65rem",
-                  },
+                {
+                  fontSize: "0.65rem",
+                },
               }}
             />
           );

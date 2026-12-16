@@ -1,4 +1,3 @@
-
 import {
   Container,
   Stack,
@@ -15,7 +14,7 @@ function NotFound() {
 
   return (
     <Container maxWidth="sm" sx={{ py: 10 }}>
-      <Stack spacing={3} alignItems="center">
+      <Stack spacing={3} sx={{ alignItems: "center" }}>
         <Typography
           sx={{
             fontSize: 100,

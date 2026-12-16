@@ -1,4 +1,6 @@
-
+import {
+  getProfilePicture,
+} from "../services/profilePictureService.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import ApiResponse from "../utils/ApiResponse.js";
 
@@ -30,7 +32,7 @@ export const login = asyncHandler(
 export const getMe = asyncHandler(
   async (req, res) => {
     const user = req.user;
-
+    const profilePicture = await getProfilePicture(user);
     const safeUser = {
       _id: user._id,
       storeId: user.storeId,
@@ -38,6 +40,7 @@ export const getMe = asyncHandler(
       username: user.username,
       email: user.email,
       phone: user.phone,
+      profilePicture,
       role: user.role,
       status: user.status,
       permissions: user.permissions,

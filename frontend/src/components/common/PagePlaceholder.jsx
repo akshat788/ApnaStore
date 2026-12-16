@@ -1,4 +1,3 @@
-
 import {
   Box,
   Card,
@@ -21,8 +20,7 @@ function PagePlaceholder({ title, icon }) {
       <Card sx={{ p: 5 }}>
         <Stack
           spacing={2}
-          alignItems="center"
-          textAlign="center"
+          sx={{ alignItems: "center", textAlign: "center" }}
         >
           <Box
             sx={{

@@ -10,7 +10,9 @@ import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
 import Inventory2RoundedIcon from "@mui/icons-material/Inventory2Rounded";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
+import usePermissions from "../../hooks/usePermissions";
 
+import { ACTIONS } from "../../config/permissionConfig";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 
@@ -18,7 +20,7 @@ import formatCurrency from "../../utils/formatCurrency";
 
 function SalesOverview() {
   const { t } = useTranslation();
-
+  const { can } = usePermissions();
   const summary = useSelector(
     (state) => state.sales.summary
   );
@@ -51,8 +53,10 @@ function SalesOverview() {
       icon: WarningAmberRoundedIcon,
       warning: lowStockItems.length > 0,
     },
-  ];
-
+  ].filter((stat) =>
+    stat.id !== "lowStock" ||
+    can(ACTIONS.MANAGE_INVENTORY)
+  );
   return (
     <Card
       variant="outlined"
@@ -136,7 +140,7 @@ function SalesOverview() {
         sx={{
           display: "grid",
           gridTemplateColumns:
-            "repeat(3, minmax(0, 1fr))",
+            `repeat(${stats.length}, minmax(0, 1fr))`,
           gap: { xs: 1, sm: 3 },
           pt: 2.5,
         }}

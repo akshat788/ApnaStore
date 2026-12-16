@@ -31,7 +31,7 @@ export const loginUser = async ({
   // in the User model.
   const user = await User.findOne({
     username,
-  }).select("+password");
+  }).select("+password +profilePicture");
 
   if (!user) {
     await bcrypt.compare(password, dummyHash);
@@ -110,6 +110,7 @@ export const loginUser = async ({
     username: user.username,
     email: user.email,
     phone: user.phone,
+    profilePicture: user.profilePicture || "",
     role: user.role,
     status: user.status,
     permissions: user.permissions,

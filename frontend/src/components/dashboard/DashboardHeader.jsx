@@ -1,4 +1,3 @@
-
 import {
   Box,
   Stack,
@@ -81,9 +80,9 @@ function DashboardHeader() {
         {/* Current Date */}
         <Stack
           direction="row"
-          alignItems="center"
+
           spacing={0.8}
-          sx={{ mt: 1.5 }}
+          sx={{ mt: 1.5, alignItems: "center" }}
         >
           <CalendarTodayRoundedIcon
             sx={{

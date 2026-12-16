@@ -47,6 +47,13 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    profilePicture: {
+      type: String,
+      default: "",
+      maxlength: 136559,
+      select: false,
+    },
+
     password: {
       type: String,
       required: true,

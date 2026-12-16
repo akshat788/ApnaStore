@@ -12,6 +12,7 @@ const PROFILE_FIELDS = Object.freeze([
 
 const SAFE_USER_FIELDS = [
   "_id",
+  "profilePicture",
   "storeId",
   "name",
   "username",
@@ -77,7 +78,7 @@ export const updateUserProfile = async (
       $set: updates,
     },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   )

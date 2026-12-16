@@ -1,4 +1,3 @@
-
 import {
   Box,
   Stack,
@@ -72,9 +71,9 @@ function ConnectionStatus() {
   return (
     <Stack
       direction="row"
-      alignItems="center"
+
       spacing={{ xs: 0.5, sm: 1.5 }}
-      sx={{ flexShrink: 0 }}
+      sx={{ flexShrink: 0, alignItems: "center" }}
     >
       {/* Network Status */}
       <Tooltip title={connectionLabel}>

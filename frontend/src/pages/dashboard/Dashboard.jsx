@@ -1,4 +1,3 @@
-
 import {
   Box,
   Stack,
@@ -50,7 +49,7 @@ function Dashboard() {
         <Typography
           variant="caption"
           color="text.secondary"
-          textAlign="center"
+          sx={{ textAlign: "center" }}
         >
           {t("dashboard.dataNotConnected")}
         </Typography>

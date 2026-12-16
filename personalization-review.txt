@@ -1,0 +1,3976 @@
+ 
+========== backend\src\models\User.js ========== 
+
+import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
+
+import {
+  USER_ROLES,
+  USER_STATUS,
+  LANGUAGES,
+} from "../utils/constants.js";
+
+const userSchema = new mongoose.Schema(
+  {
+    storeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Store",
+      required: true,
+      immutable: true,
+    },
+
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+    },
+
+    username: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+      minlength: 3,
+      maxlength: 30,
+      match: /^[a-z0-9._-]+$/,
+    },
+
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
+
+    phone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    password: {
+      type: String,
+      required: true,
+      minlength: 8,
+      select: false,
+      validate: {
+        validator: (value) =>
+          Buffer.byteLength(value, "utf8") <= 72,
+        message: "Password must not exceed 72 bytes",
+      },
+    },
+
+    role: {
+      type: String,
+      enum: Object.values(USER_ROLES),
+      default: USER_ROLES.STAFF,
+    },
+
+    status: {
+      type: String,
+      enum: Object.values(USER_STATUS),
+      default: USER_STATUS.ACTIVE,
+    },
+
+    preferredLanguage: {
+      type: String,
+      enum: Object.values(LANGUAGES),
+      default: LANGUAGES.ENGLISH,
+    },
+
+    permissions: {
+      canManageProducts: {
+        type: Boolean,
+        default: false,
+      },
+
+      canManageInventory: {
+        type: Boolean,
+        default: false,
+      },
+
+      canManageKhata: {
+        type: Boolean,
+        default: false,
+      },
+
+      canViewProfit: {
+        type: Boolean,
+        default: false,
+      },
+
+      canManageExpenses: {
+        type: Boolean,
+        default: false,
+      },
+
+      canCancelBills: {
+        type: Boolean,
+        default: false,
+      },
+    },
+
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
+
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Token version must be a safe integer",
+      },
+    },
+  },
+  {
+    timestamps: true,
+
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        delete ret.__v;
+        return ret;
+      },
+    },
+  }
+);
+
+// Unique username across the application
+userSchema.index(
+  { username: 1 },
+  { unique: true }
+);
+
+// Efficient store and employee queries
+userSchema.index({
+  storeId: 1,
+  role: 1,
+  status: 1,
+});
+
+// Hash password before saving
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+
+  const saltRounds = Number(
+    process.env.BCRYPT_SALT_ROUNDS || 12
+  );
+
+  this.password = await bcrypt.hash(
+    this.password,
+    saltRounds
+  );
+
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date();
+  }
+});
+
+// Compare login password
+userSchema.methods.comparePassword =
+  async function (enteredPassword) {
+    return bcrypt.compare(
+      enteredPassword,
+      this.password
+    );
+  };
+
+const User = mongoose.model("User", userSchema);
+
+export default User;
+ 
+========== backend\src\models\Store.js ========== 
+
+import mongoose from "mongoose";
+
+import {
+  CURRENCY,
+  TIMEZONE,
+  LANGUAGES,
+} from "../utils/constants.js";
+
+const storeSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+    },
+
+    nameHindi: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: "",
+    },
+
+    phone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
+
+    address: {
+      street: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+
+      city: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+
+      state: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+
+      pincode: {
+        type: String,
+        trim: true,
+        default: "",
+      },
+
+      country: {
+        type: String,
+        default: "India",
+      },
+    },
+
+    gstin: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: "",
+    },
+
+    logoUrl: {
+      type: String,
+      default: "",
+    },
+
+    currency: {
+      type: String,
+      default: CURRENCY,
+      enum: [CURRENCY],
+    },
+
+    timezone: {
+      type: String,
+      default: TIMEZONE,
+    },
+
+    defaultLanguage: {
+      type: String,
+      enum: Object.values(LANGUAGES),
+      default: LANGUAGES.ENGLISH,
+    },
+
+    billPrefix: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      maxlength: 10,
+      default: "AS",
+    },
+
+    receiptFooter: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "Thank you for shopping with us!",
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+const Store = mongoose.model("Store", storeSchema);
+
+export default Store;
+ 
+========== backend\src\services\authService.js ========== 
+
+import bcrypt from "bcryptjs";
+
+import {
+  User,
+  Store,
+} from "../models/index.js";
+
+import {
+  USER_STATUS,
+} from "../utils/constants.js";
+
+import ApiError from "../utils/ApiError.js";
+
+import {
+  generateAccessToken,
+} from "../utils/jwt.js";
+
+// Used to reduce timing differences when
+// a username does not exist.
+const dummyHash = bcrypt.hashSync(
+  "apnastore-dummy-password",
+  Number(process.env.BCRYPT_SALT_ROUNDS || 12)
+);
+
+export const loginUser = async ({
+  username,
+  password,
+}) => {
+  // Password is excluded by default
+  // in the User model.
+  const user = await User.findOne({
+    username,
+  }).select("+password");
+
+  if (!user) {
+    await bcrypt.compare(password, dummyHash);
+
+    throw new ApiError(
+      401,
+      "Invalid username or password"
+    );
+  }
+
+  const isPasswordValid =
+    await user.comparePassword(password);
+
+  if (!isPasswordValid) {
+    throw new ApiError(
+      401,
+      "Invalid username or password"
+    );
+  }
+
+  // Check whether the account is active
+  if (user.status !== USER_STATUS.ACTIVE) {
+    throw new ApiError(
+      403,
+      "Your account is inactive. Contact the store owner."
+    );
+  }
+
+  // Verify associated store
+  const store = await Store.findOne({
+    _id: user.storeId,
+    isActive: true,
+  }).select(
+    "name nameHindi logoUrl currency timezone defaultLanguage billPrefix"
+  );
+
+  if (!store) {
+    throw new ApiError(
+      403,
+      "Store is currently unavailable"
+    );
+  }
+
+  // Update last login timestamp
+  const lastLoginAt = new Date();
+
+  const result = await User.updateOne(
+    {
+      _id: user._id,
+      storeId: user.storeId,
+      status: USER_STATUS.ACTIVE,
+      password: user.password,
+    },
+    {
+      $set: {
+        lastLoginAt,
+      },
+    }
+  );
+
+  if (result.matchedCount !== 1) {
+    throw new ApiError(
+      401,
+      "Account details changed. Please sign in again."
+    );
+  }
+
+  // Generate authentication token
+  const accessToken = generateAccessToken(user);
+
+  // Explicitly select safe response fields
+  const safeUser = {
+    _id: user._id,
+    storeId: user.storeId,
+    name: user.name,
+    username: user.username,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    status: user.status,
+    permissions: user.permissions,
+    preferredLanguage: user.preferredLanguage,
+    lastLoginAt,
+  };
+
+  return {
+    accessToken,
+    tokenType: "Bearer",
+    user: safeUser,
+    store,
+  };
+};
+ 
+========== backend\src\services\profileService.js ========== 
+
+import User from "../models/User.js";
+import ApiError from "../utils/ApiError.js";
+import { USER_STATUS } from "../utils/constants.js";
+
+const PROFILE_FIELDS = Object.freeze([
+  "name",
+  "email",
+  "phone",
+  "preferredLanguage",
+]);
+
+const SAFE_USER_FIELDS = [
+  "_id",
+  "storeId",
+  "name",
+  "username",
+  "email",
+  "phone",
+  "role",
+  "status",
+  "permissions",
+  "preferredLanguage",
+  "lastLoginAt",
+  "createdAt",
+  "updatedAt",
+].join(" ");
+
+export const updateUserProfile = async (
+  authenticatedUser,
+  profileData
+) => {
+  if (
+    !authenticatedUser?._id ||
+    !authenticatedUser?.storeId
+  ) {
+    throw new ApiError(
+      401,
+      "Authentication required"
+    );
+  }
+
+  const updates = {};
+
+  for (const field of PROFILE_FIELDS) {
+    if (Object.hasOwn(profileData, field)) {
+      updates[field] = profileData[field];
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    throw new ApiError(
+      400,
+      "No valid profile fields provided"
+    );
+  }
+
+  const tokenVersion =
+    authenticatedUser.tokenVersion ?? 0;
+
+  const user = await User.findOneAndUpdate(
+    {
+      _id: authenticatedUser._id,
+      storeId: authenticatedUser.storeId,
+      status: USER_STATUS.ACTIVE,
+
+      ...(tokenVersion === 0
+        ? {
+            $or: [
+              { tokenVersion: 0 },
+              { tokenVersion: { $exists: false } },
+            ],
+          }
+        : { tokenVersion }),
+    },
+    {
+      $set: updates,
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  )
+    .select(SAFE_USER_FIELDS)
+    .lean();
+
+  if (!user) {
+    throw new ApiError(
+      401,
+      "Account unavailable or session invalidated"
+    );
+  }
+
+  return user;
+};
+ 
+========== backend\src\validators\profileValidator.js ========== 
+
+import ApiError from "../utils/ApiError.js";
+import { LANGUAGES } from "../utils/constants.js";
+
+const EDITABLE_FIELDS = Object.freeze([
+  "name",
+  "email",
+  "phone",
+  "preferredLanguage",
+]);
+
+export const validateUpdateProfile = (req, res, next) => {
+  const data = req.body;
+
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data)
+  ) {
+    return next(
+      new ApiError(400, "Invalid profile update data")
+    );
+  }
+
+  const fields = Object.keys(data);
+
+  if (fields.length === 0) {
+    return next(
+      new ApiError(400, "At least one profile field is required")
+    );
+  }
+
+  if (
+    fields.some(
+      (field) => !EDITABLE_FIELDS.includes(field)
+    )
+  ) {
+    return next(
+      new ApiError(
+        400,
+        "One or more profile fields cannot be updated"
+      )
+    );
+  }
+
+  const updates = {};
+
+  // Name
+  if (Object.hasOwn(data, "name")) {
+    if (
+      typeof data.name !== "string" ||
+      data.name.trim().length === 0 ||
+      data.name.trim().length > 100
+    ) {
+      return next(
+        new ApiError(
+          400,
+          "Name must contain 1 to 100 characters"
+        )
+      );
+    }
+
+    updates.name = data.name.trim();
+  }
+
+  // Email
+  if (Object.hasOwn(data, "email")) {
+    if (typeof data.email !== "string") {
+      return next(
+        new ApiError(400, "Invalid email address")
+      );
+    }
+
+    const email = data.email.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (
+      email.length > 254 ||
+      (email !== "" && !emailRegex.test(email))
+    ) {
+      return next(
+        new ApiError(400, "Invalid email address")
+      );
+    }
+
+    updates.email = email;
+  }
+
+  // Phone
+  if (Object.hasOwn(data, "phone")) {
+    if (typeof data.phone !== "string") {
+      return next(
+        new ApiError(400, "Invalid phone number")
+      );
+    }
+
+    const phone = data.phone
+      .trim()
+      .replace(/[\s-]/g, "")
+      .replace(/^\+91/, "");
+
+    if (
+      phone !== "" &&
+      !/^[6-9]\d{9}$/.test(phone)
+    ) {
+      return next(
+        new ApiError(
+          400,
+          "Enter a valid Indian mobile number"
+        )
+      );
+    }
+
+    updates.phone = phone;
+  }
+
+  // Preferred language
+  if (Object.hasOwn(data, "preferredLanguage")) {
+    if (
+      !Object.values(LANGUAGES).includes(
+        data.preferredLanguage
+      )
+    ) {
+      return next(
+        new ApiError(
+          400,
+          "Preferred language must be en or hi"
+        )
+      );
+    }
+
+    updates.preferredLanguage =
+      data.preferredLanguage;
+  }
+
+  req.body = updates;
+
+  next();
+};
+ 
+========== backend\src\controllers\authController.js ========== 
+
+import asyncHandler from "../utils/asyncHandler.js";
+import ApiResponse from "../utils/ApiResponse.js";
+
+import { loginUser } from "../services/authService.js";
+
+// Login user
+export const login = asyncHandler(
+  async (req, res) => {
+    const { username, password } = req.body;
+
+    const result = await loginUser({
+      username,
+      password,
+    });
+
+    res.set("Cache-Control", "no-store");
+
+    return res.status(200).json(
+      new ApiResponse(
+        200,
+        result,
+        "Login successful"
+      )
+    );
+  }
+);
+
+// Get authenticated user
+export const getMe = asyncHandler(
+  async (req, res) => {
+    const user = req.user;
+
+    const safeUser = {
+      _id: user._id,
+      storeId: user.storeId,
+      name: user.name,
+      username: user.username,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      status: user.status,
+      permissions: user.permissions,
+      preferredLanguage: user.preferredLanguage,
+      lastLoginAt: user.lastLoginAt,
+    };
+
+    res.set("Cache-Control", "no-store");
+
+    return res.status(200).json(
+      new ApiResponse(
+        200,
+        {
+          user: safeUser,
+          store: req.store,
+        },
+        "User profile retrieved successfully"
+      )
+    );
+  }
+);
+ 
+========== backend\src\middleware\authMiddleware.js ========== 
+
+import mongoose from "mongoose";
+
+import { User, Store } from "../models/index.js";
+
+import { USER_STATUS } from "../utils/constants.js";
+
+import ApiError from "../utils/ApiError.js";
+import asyncHandler from "../utils/asyncHandler.js";
+
+import {
+  verifyAccessToken,
+} from "../utils/jwt.js";
+
+export const protect = asyncHandler(
+  async (req, res, next) => {
+    const authorization = req.headers.authorization;
+
+    // 1. Validate authorization header
+    if (
+      !authorization ||
+      !/^Bearer\s+\S+$/i.test(authorization)
+    ) {
+      throw new ApiError(
+        401,
+        "Authentication required"
+      );
+    }
+
+    const token = authorization.split(/\s+/)[1];
+
+    // 2. Verify access token
+    let decoded;
+
+    try {
+      decoded = verifyAccessToken(token);
+    } catch (error) {
+      if (error.name === "TokenExpiredError") {
+        throw new ApiError(
+          401,
+          "Session expired. Please log in again."
+        );
+      }
+
+      throw new ApiError(
+        401,
+        "Invalid access token"
+      );
+    }
+
+    // 3. Validate token payload
+    if (
+      !mongoose.isObjectIdOrHexString(decoded.sub) ||
+      !mongoose.isObjectIdOrHexString(decoded.storeId) ||
+      !Number.isSafeInteger(decoded.iat) ||
+      !Number.isSafeInteger(decoded.tokenVersion) ||
+      decoded.tokenVersion < 0
+    ) {
+      throw new ApiError(
+        401,
+        "Invalid access token"
+      );
+    }
+
+    // 4. Retrieve current user details
+    const user = await User.findOne({
+      _id: decoded.sub,
+      storeId: decoded.storeId,
+    }).select(
+      "storeId name username email phone role status " +
+      "permissions preferredLanguage passwordChangedAt " +
+      "lastLoginAt tokenVersion"
+    );
+
+    if (!user) {
+      throw new ApiError(
+        401,
+        "User account not found"
+      );
+    }
+
+    // 5. Block inactive accounts
+    if (user.status !== USER_STATUS.ACTIVE) {
+      throw new ApiError(
+        403,
+        "Your account is inactive. Contact the store owner."
+      );
+    }
+
+    // 6. Verify session version
+    const currentTokenVersion =
+      user.tokenVersion ?? 0;
+
+    if (
+      decoded.tokenVersion !== currentTokenVersion
+    ) {
+      throw new ApiError(
+        401,
+        "Session invalidated. Please log in again."
+      );
+    }
+
+    // 7. Check password modification
+    if (user.passwordChangedAt) {
+      const passwordChangedTimestamp = Math.floor(
+        user.passwordChangedAt.getTime() / 1000
+      );
+
+      if (decoded.iat < passwordChangedTimestamp) {
+        throw new ApiError(
+          401,
+          "Password changed. Please log in again."
+        );
+      }
+    }
+
+    // 8. Verify store availability
+    const store = await Store.findOne({
+      _id: user.storeId,
+      isActive: true,
+    }).select(
+      "name nameHindi logoUrl currency timezone " +
+      "defaultLanguage billPrefix"
+    );
+
+    if (!store) {
+      throw new ApiError(
+        403,
+        "Store is unavailable or inactive"
+      );
+    }
+
+    // 9. Attach authenticated request information
+    req.user = user;
+    req.store = store;
+    req.storeId = user.storeId;
+
+    next();
+  }
+);
+ 
+========== backend\src\routes\authRoutes.js ========== 
+
+import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
+
+import {
+  login,
+  getMe,
+} from "../controllers/authController.js";
+
+import {
+  updateProfile,
+} from "../controllers/profileController.js";
+
+import {
+  changePassword,
+} from "../controllers/passwordController.js";
+
+import {
+  logoutAllDevices,
+} from "../controllers/sessionController.js";
+
+import {
+  validateLogin,
+} from "../validators/authValidator.js";
+
+import {
+  validateUpdateProfile,
+} from "../validators/profileValidator.js";
+
+import {
+  validateChangePassword,
+} from "../validators/passwordValidator.js";
+
+import {
+  authLimiter,
+} from "../middleware/securityMiddleware.js";
+
+import {
+  protect,
+} from "../middleware/authMiddleware.js";
+
+const router = Router();
+
+// Password change rate limiter
+const passwordChangeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+
+  keyGenerator: (req) => req.user._id.toString(),
+
+  handler: (req, res) => {
+    return res.status(429).json({
+      success: false,
+      statusCode: 429,
+      message: "Too many password change attempts. Please try again later.",
+      errors: [],
+    });
+  },
+});
+
+// Login
+router.post(
+  "/login",
+  authLimiter,
+  validateLogin,
+  login
+);
+
+// Get authenticated profile
+router.get(
+  "/me",
+  protect,
+  getMe
+);
+
+// Update personal profile
+router.patch(
+  "/profile",
+  protect,
+  validateUpdateProfile,
+  updateProfile
+);
+
+// Change personal password
+router.patch(
+  "/change-password",
+  protect,
+  passwordChangeLimiter,
+  validateChangePassword,
+  changePassword
+);
+
+// Logout from all devices
+router.post(
+  "/logout-all",
+  protect,
+  logoutAllDevices
+);
+
+export default router;
+ 
+========== backend\src\scripts\initializeOwner.js ========== 
+
+import "dotenv/config";
+import mongoose from "mongoose";
+
+import {
+  input,
+  password,
+  select,
+  confirm,
+} from "@inquirer/prompts";
+
+import connectDB from "../config/db.js";
+import validateEnv from "../config/env.js";
+
+import {
+  Store,
+  User,
+  Settings,
+  ExpenseCategory,
+  Counter,
+  models,
+} from "../models/index.js";
+
+import {
+  USER_ROLES,
+  USER_STATUS,
+  LANGUAGES,
+  COUNTER_TYPES,
+} from "../utils/constants.js";
+
+const defaultExpenseCategories = [
+  {
+    name: "Electricity",
+    nameHindi: "बिजली",
+  },
+  {
+    name: "Rent",
+    nameHindi: "किराया",
+  },
+  {
+    name: "Employee Salaries",
+    nameHindi: "कर्मचारी वेतन",
+  },
+  {
+    name: "Transportation",
+    nameHindi: "परिवहन",
+  },
+  {
+    name: "Maintenance",
+    nameHindi: "रखरखाव",
+  },
+  {
+    name: "Packaging",
+    nameHindi: "पैकेजिंग",
+  },
+  {
+    name: "Internet and Phone",
+    nameHindi: "इंटरनेट और फोन",
+  },
+  {
+    name: "Other Expenses",
+    nameHindi: "अन्य खर्च",
+  },
+];
+
+const validatePassword = (value) => {
+  if (value.length < 12) {
+    return "Password must contain at least 12 characters";
+  }
+
+  if (Buffer.byteLength(value, "utf8") > 72) {
+    return "Password cannot exceed 72 bytes";
+  }
+
+  return true;
+};
+
+const initializeOwner = async () => {
+  let session;
+
+  try {
+    validateEnv();
+
+    await connectDB();
+
+    console.log("\n====================================");
+    console.log("     ApnaStore Initial Setup");
+    console.log("====================================\n");
+
+    // Ensure required collections and indexes exist
+    for (const model of models) {
+      await model.init();
+    }
+
+    const existingStore = await Store.exists({});
+    const existingUser = await User.exists({});
+
+    if (existingStore || existingUser) {
+      console.log(
+        "A store or user account already exists."
+      );
+
+      console.log(
+        "Initialization stopped to prevent duplicate setup."
+      );
+
+      return;
+    }
+
+    // Collect store information
+    const storeName = await input({
+      message: "Enter your shop name:",
+      default: "ApnaStore",
+      validate: (value) =>
+        value.trim().length > 0 &&
+        value.trim().length <= 100
+          ? true
+          : "Enter a valid shop name",
+    });
+
+    const storeNameHindi = await input({
+      message: "Shop name in Hindi (optional):",
+    });
+
+    const storePhone = await input({
+      message: "Shop phone number (optional):",
+      validate: (value) =>
+        !value.trim() ||
+        /^[6-9]\d{9}$/.test(value.trim())
+          ? true
+          : "Enter a valid 10-digit mobile number",
+    });
+
+    const street = await input({
+      message: "Shop address (optional):",
+    });
+
+    const city = await input({
+      message: "City (optional):",
+    });
+
+    const state = await input({
+      message: "State (optional):",
+    });
+
+    const pincode = await input({
+      message: "PIN code (optional):",
+      validate: (value) =>
+        !value.trim() ||
+        /^[1-9]\d{5}$/.test(value.trim())
+          ? true
+          : "Enter a valid 6-digit PIN code",
+    });
+
+    const language = await select({
+      message: "Select default language:",
+      choices: [
+        {
+          name: "English",
+          value: LANGUAGES.ENGLISH,
+        },
+        {
+          name: "Hindi (हिंदी)",
+          value: LANGUAGES.HINDI,
+        },
+      ],
+    });
+
+    // Collect owner information
+    const ownerName = await input({
+      message: "Enter owner's full name:",
+      validate: (value) =>
+        value.trim().length > 0 &&
+        value.trim().length <= 100
+          ? true
+          : "Enter a valid name",
+    });
+
+    const username = (
+      await input({
+        message: "Create owner username:",
+        default: "owner",
+        validate: (value) =>
+          /^[a-z0-9._-]{3,30}$/.test(
+            value.trim().toLowerCase()
+          )
+            ? true
+            : "Use 3-30 letters, numbers, dots, underscores or hyphens",
+      })
+    ).trim().toLowerCase();
+
+    const ownerPassword = await password({
+      message: "Create owner password:",
+      mask: "*",
+      validate: validatePassword,
+    });
+
+    await password({
+      message: "Confirm owner password:",
+      mask: "*",
+      validate: (value) =>
+        value === ownerPassword
+          ? true
+          : "Passwords do not match",
+    });
+
+    console.log("\nSetup Summary");
+    console.log("------------------------------------");
+    console.log(`Store    : ${storeName}`);
+    console.log(`Owner    : ${ownerName}`);
+    console.log(`Username : ${username}`);
+    console.log(`Language : ${language}`);
+    console.log("------------------------------------\n");
+
+    const approved = await confirm({
+      message: "Create store and owner account?",
+      default: true,
+    });
+
+    if (!approved) {
+      console.log("Setup cancelled.");
+      return;
+    }
+
+    session = await mongoose.startSession();
+
+    // Fixed ID reserved for the first store.
+    // Prevents simultaneous initialization
+    // from creating two initial stores.
+    const initialStoreId =
+      new mongoose.Types.ObjectId(
+        "000000000000000000000001"
+      );
+
+    await session.withTransaction(async () => {
+      const storeExists = await Store.exists({})
+        .session(session);
+
+      const userExists = await User.exists({})
+        .session(session);
+
+      if (storeExists || userExists) {
+        throw new Error(
+          "Store initialization already completed"
+        );
+      }
+
+      // Create store
+      const [store] = await Store.create(
+        [
+          {
+            _id: initialStoreId,
+            name: storeName.trim(),
+            nameHindi: storeNameHindi.trim(),
+            phone: storePhone.trim(),
+
+            address: {
+              street: street.trim(),
+              city: city.trim(),
+              state: state.trim(),
+              pincode: pincode.trim(),
+              country: "India",
+            },
+
+            defaultLanguage: language,
+            billPrefix: "AS",
+            isActive: true,
+          },
+        ],
+        { session }
+      );
+
+      // Create owner account
+      const [owner] = await User.create(
+        [
+          {
+            storeId: store._id,
+            name: ownerName.trim(),
+            username,
+            password: ownerPassword,
+            role: USER_ROLES.OWNER,
+            status: USER_STATUS.ACTIVE,
+            preferredLanguage: language,
+
+            permissions: {
+              canManageProducts: true,
+              canManageInventory: true,
+              canManageKhata: true,
+              canViewProfit: true,
+              canManageExpenses: true,
+              canCancelBills: true,
+            },
+          },
+        ],
+        { session }
+      );
+
+      // Initialize application settings
+      await Settings.create(
+        [
+          {
+            storeId: store._id,
+            updatedBy: owner._id,
+          },
+        ],
+        { session }
+      );
+
+      // Initialize expense categories
+      await ExpenseCategory.create(
+        defaultExpenseCategories.map(
+          (category) => ({
+            ...category,
+            storeId: store._id,
+            createdBy: owner._id,
+          })
+        ),
+        {
+          session,
+          ordered: true,
+        }
+      );
+
+      // Initialize sales and purchase counters
+      await Counter.create(
+        [
+          {
+            storeId: store._id,
+            counterType: COUNTER_TYPES.SALE,
+            sequence: 0,
+          },
+          {
+            storeId: store._id,
+            counterType: COUNTER_TYPES.PURCHASE,
+            sequence: 0,
+          },
+        ],
+        {
+          session,
+          ordered: true,
+        }
+      );
+    });
+
+    console.log("\n====================================");
+    console.log("  ApnaStore Setup Successful");
+    console.log("====================================");
+    console.log("[OK] Store created");
+    console.log("[OK] Owner account created");
+    console.log("[OK] Default settings initialized");
+    console.log("[OK] Expense categories created");
+    console.log("[OK] Bill counters initialized");
+    console.log("------------------------------------");
+    console.log(`Username : ${username}`);
+    console.log("Role     : Owner");
+    console.log("Status   : Active");
+    console.log("====================================");
+
+  } catch (error) {
+    if (error.name === "ExitPromptError") {
+      console.log("\nSetup cancelled.");
+    } else {
+      // Avoid printing potentially sensitive
+      // validation values or connection strings.
+      console.error(
+        "\nOwner initialization failed:",
+        error.name
+      );
+
+      if (error.code) {
+        console.error("Error code:", error.code);
+      }
+
+      process.exitCode = 1;
+    }
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
+
+    await mongoose.disconnect();
+  }
+};
+
+initializeOwner();
+ 
+========== backend\src\app.js ========== 
+
+import "dotenv/config";
+
+import express from "express";
+import cors from "cors";
+import morgan from "morgan";
+import authRoutes from "./routes/authRoutes.js";
+import healthRoutes from "./routes/healthRoutes.js";
+import staffRoutes from "./routes/staffRoutes.js";
+import ApiResponse from "./utils/ApiResponse.js";
+
+import {
+  notFound,
+  errorHandler,
+} from "./middleware/errorMiddleware.js";
+
+import {
+  securityHeaders,
+  apiLimiter,
+} from "./middleware/securityMiddleware.js";
+
+const app = express();
+
+// Disable Express identification
+app.disable("x-powered-by");
+
+// Security headers
+app.use(securityHeaders);
+
+// Allowed frontend origins
+const allowedOrigins = (
+  process.env.CLIENT_URL || "http://localhost:5173"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+// CORS configuration
+app.use(
+  cors({
+    origin: allowedOrigins,
+
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE",
+      "OPTIONS",
+    ],
+
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+    ],
+  })
+);
+
+// Development request logging
+if (process.env.NODE_ENV === "development") {
+  app.use(morgan("dev"));
+}
+
+// Health check
+app.use("/api/health", healthRoutes);
+
+// Rate limiting for business APIs
+app.use("/api", apiLimiter);
+
+// Parse JSON requests
+app.use(
+  express.json({
+    limit: "1mb",
+  })
+);
+
+// Parse URL-encoded requests
+app.use(
+  express.urlencoded({
+    extended: true,
+    limit: "1mb",
+  })
+);
+
+// Root route
+app.get("/", (req, res) => {
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {
+        name: "ApnaStore API",
+        version: "1.0.0",
+        healthCheck: "/api/health",
+      },
+      "Welcome to ApnaStore API"
+    )
+  );
+});
+
+// Future API routes
+app.use("/api/auth", authRoutes);
+// app.use("/api/products", productRoutes);
+// app.use("/api/categories", categoryRoutes);
+// app.use("/api/inventory", inventoryRoutes);
+// app.use("/api/sales", salesRoutes);
+// app.use("/api/customers", customerRoutes);
+// app.use("/api/expenses", expenseRoutes);
+app.use("/api/staff", staffRoutes);
+// app.use("/api/settings", settingsRoutes);
+
+// Unknown routes
+app.use(notFound);
+
+// Centralized error handling
+app.use(errorHandler);
+
+export default app;
+ 
+========== frontend\src\pages\profile\Profile.jsx ========== 
+
+import {
+    Box,
+    Card,
+    Stack,
+    Typography,
+    Avatar,
+    Chip,
+} from "@mui/material";
+
+import CheckCircleOutlineRoundedIcon from
+    "@mui/icons-material/CheckCircleOutlineRounded";
+
+import LockOutlinedIcon from
+    "@mui/icons-material/LockOutlined";
+
+import { useTranslation } from "react-i18next";
+
+import usePermissions from "../../hooks/usePermissions";
+
+import PersonalInformation from
+    "../../components/profile/PersonalInformation";
+
+import AccountSecurity from
+    "../../components/profile/AccountSecurity";
+
+const permissionKeys = [
+    "canManageProducts",
+    "canManageInventory",
+    "canManageKhata",
+    "canViewProfit",
+    "canManageExpenses",
+    "canCancelBills",
+];
+
+function Profile() {
+    const { t, i18n } = useTranslation();
+
+    const {
+        user,
+        permissions,
+    } = usePermissions();
+
+    if (!user) return null;
+
+    const language =
+        i18n.resolvedLanguage === "hi"
+            ? "hi-IN"
+            : "en-IN";
+
+    const loginDate = user.lastLoginAt
+        ? new Date(user.lastLoginAt)
+        : null;
+
+    const lastLogin =
+        loginDate &&
+            !Number.isNaN(loginDate.getTime())
+            ? new Intl.DateTimeFormat(language, {
+                dateStyle: "medium",
+                timeStyle: "short",
+                timeZone: "Asia/Kolkata",
+            }).format(loginDate)
+            : t("profile.notAvailable");
+
+    return (
+        <Stack
+            spacing={3}
+            sx={{
+                maxWidth: 1100,
+                mx: "auto",
+                width: "100%",
+                pb: 3,
+            }}
+        >
+            <Box>
+                <Typography
+                    variant="h4"
+                    sx={{
+                        fontWeight: 700,
+                        fontSize: {
+                            xs: "1.6rem",
+                            sm: "2rem",
+                        },
+                    }}
+                >
+                    {t("profile.title")}
+                </Typography>
+
+                <Typography
+                    color="text.secondary"
+                    variant="body2"
+                    sx={{ mt: 0.75 }}
+                >
+                    {t("profile.description")}
+                </Typography>
+            </Box>
+
+            <Card
+                variant="outlined"
+                sx={{ p: { xs: 2, sm: 3 } }}
+            >
+                <Stack
+                    direction={{ xs: "column", sm: "row" }}
+                    spacing={2.5}
+                    sx={{
+                        alignItems: {
+                            xs: "flex-start",
+                            sm: "center",
+                        },
+                    }}
+                >
+                    <Avatar
+                        sx={{
+                            width: 72,
+                            height: 72,
+                            bgcolor: "primary.light",
+                            color: "primary.dark",
+                            fontSize: "1.8rem",
+                            fontWeight: 700,
+                        }}
+                    >
+                        {user.name?.charAt(0).toUpperCase()}
+                    </Avatar>
+
+                    <Box
+                        sx={{
+                            flex: 1,
+                            minWidth: 0,
+                            overflowWrap: "anywhere",
+                        }}
+                    >
+                        <Typography
+                            variant="h5"
+                            sx={{ fontWeight: 700 }}
+                        >
+                            {user.name}
+                        </Typography>
+
+                        <Typography color="text.secondary">
+                            @{user.username}
+                        </Typography>
+
+                        <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: "block", mt: 0.75 }}
+                        >
+                            {t("profile.lastLogin")}: {lastLogin}
+                        </Typography>
+                    </Box>
+
+                    <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                            rowGap: 1,
+                        }}
+                    >
+                        <Chip
+                            label={t(`header.${user.role}`)}
+                            color="primary"
+                            variant="outlined"
+                            size="medium"
+                            sx={{ height: 32, fontWeight: 600 }}
+                        />
+
+                        <Chip
+                            label={t(`profile.${user.status}`)}
+                            color={
+                                user.status === "active"
+                                    ? "success"
+                                    : "default"
+                            }
+                            size="medium"
+                            sx={{ height: 32, fontWeight: 600 }}
+                        />
+                    </Stack>
+                </Stack>
+            </Card>
+
+            <PersonalInformation key={user._id} />
+
+            <AccountSecurity />
+
+            <Card
+                variant="outlined"
+                sx={{ p: { xs: 2, sm: 3 } }}
+            >
+                <Stack spacing={2.5}>
+                    <Box>
+                        <Typography
+                            variant="h6"
+                            sx={{ fontWeight: 700 }}
+                        >
+                            {t("profile.permissions")}
+                        </Typography>
+
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                        >
+                            {t("profile.permissionsDescription")}
+                        </Typography>
+                    </Box>
+
+                    <Box
+                        sx={{
+                            display: "grid",
+                            gridTemplateColumns: {
+                                xs: "1fr",
+                                sm: "repeat(2, minmax(0, 1fr))",
+                            },
+                            gap: 1.5,
+                        }}
+                    >
+                        {permissionKeys.map((permission) => {
+                            const allowed =
+                                permissions[permission] === true;
+
+                            return (
+                                <Stack
+                                    key={permission}
+                                    direction="row"
+                                    spacing={1.5}
+                                    sx={{
+                                        alignItems: "center",
+                                        border: "1px solid",
+                                        borderColor: "divider",
+                                        borderRadius: 2,
+                                        p: 1.5,
+                                    }}
+                                >
+                                    {allowed ? (
+                                        <CheckCircleOutlineRoundedIcon
+                                            color="success"
+                                            fontSize="small"
+                                        />
+                                    ) : (
+                                        <LockOutlinedIcon
+                                            color="disabled"
+                                            fontSize="small"
+                                        />
+                                    )}
+
+                                    <Typography
+                                        variant="body2"
+                                        sx={{ flex: 1 }}
+                                    >
+                                        {t(`profile.${permission}`)}
+                                    </Typography>
+
+                                    <Chip
+                                        size="small"
+                                        variant="outlined"
+                                        color={
+                                            allowed
+                                                ? "success"
+                                                : "default"
+                                        }
+                                        label={
+                                            allowed
+                                                ? t("profile.allowed")
+                                                : t("profile.restricted")
+                                        }
+                                    />
+                                </Stack>
+                            );
+                        })}
+                    </Box>
+                </Stack>
+            </Card>
+        </Stack>
+    );
+}
+
+export default Profile;
+ 
+========== frontend\src\components\profile\PersonalInformation.jsx ========== 
+
+import { useState } from "react";
+
+import {
+  Box,
+  Card,
+  Stack,
+  Typography,
+  TextField,
+  MenuItem,
+  Button,
+  Alert,
+  CircularProgress,
+} from "@mui/material";
+
+import SaveOutlinedIcon from
+  "@mui/icons-material/SaveOutlined";
+
+import { useDispatch, useSelector } from "react-redux";
+import { useTranslation } from "react-i18next";
+
+import {
+  selectCurrentUser,
+  selectProfileLoading,
+  selectPasswordLoading,
+  selectLogoutLoading,
+} from "../../features/auth/authSelectors";
+
+import {
+  updateUserProfile,
+} from "../../features/auth/authThunks";
+
+import {
+  normalizeProfile,
+  validateProfile,
+  getProfileChanges,
+} from "../../utils/profileValidation";
+
+function PersonalInformation() {
+  const { t, i18n } = useTranslation();
+  const dispatch = useDispatch();
+
+  const user = useSelector(selectCurrentUser);
+  const loading = useSelector(selectProfileLoading);
+  const passwordLoading = useSelector(selectPasswordLoading);
+  const logoutLoading = useSelector(selectLogoutLoading);
+
+  const busy = loading || passwordLoading || logoutLoading;
+
+  const [form, setForm] = useState(
+    () => normalizeProfile(user)
+  );
+
+  const [errors, setErrors] = useState({});
+  const [feedback, setFeedback] = useState(null);
+
+  const changes = getProfileChanges(user, form);
+  const isDirty = Object.keys(changes).length > 0;
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    setErrors((previous) => ({
+      ...previous,
+      [name]: undefined,
+    }));
+
+    setFeedback(null);
+  };
+
+  const handleReset = () => {
+    setForm(normalizeProfile(user));
+    setErrors({});
+    setFeedback(null);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (busy || !isDirty) return;
+
+    const validationErrors =
+      validateProfile(form);
+
+    setErrors(validationErrors);
+    setFeedback(null);
+
+    if (
+      Object.keys(validationErrors).length > 0
+    ) {
+      return;
+    }
+
+    try {
+      const result = await dispatch(
+        updateUserProfile(changes)
+      ).unwrap();
+
+      const updatedUser =
+        result?.user || result;
+
+      setForm(
+        normalizeProfile({
+          ...user,
+          ...updatedUser,
+        })
+      );
+
+      if (changes.preferredLanguage) {
+        await i18n.changeLanguage(
+          changes.preferredLanguage
+        );
+      }
+
+      setFeedback({
+        severity: "success",
+        key: "profileSaved",
+      });
+    } catch (error) {
+      setFeedback({
+        severity: "error",
+        message: error?.message,
+        key: "saveFailed",
+      });
+    }
+  };
+
+  const helperText = (field) =>
+    errors[field]
+      ? t(`profile.${errors[field]}`)
+      : undefined;
+
+  return (
+    <Card
+      variant="outlined"
+      sx={{ p: { xs: 2, sm: 3 } }}
+    >
+      <Stack spacing={2.5}>
+        <Box>
+          <Typography
+            variant="h6"
+            sx={{ fontWeight: 700 }}
+          >
+            {t("profile.personalInformation")}
+          </Typography>
+
+          <Typography
+            variant="body2"
+            color="text.secondary"
+          >
+            {t("profile.personalDescription")}
+          </Typography>
+        </Box>
+
+        {feedback && (
+          <Alert
+            severity={feedback.severity}
+            onClose={() => setFeedback(null)}
+          >
+            {feedback.message ||
+              t(`profile.${feedback.key}`)}
+          </Alert>
+        )}
+
+        <Box
+          component="form"
+          noValidate
+          onSubmit={handleSubmit}
+        >
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: {
+                xs: "1fr",
+                sm: "repeat(2, minmax(0, 1fr))",
+              },
+              gap: 2.5,
+            }}
+          >
+            <TextField
+              fullWidth
+              required
+              name="name"
+              label={t("profile.fullName")}
+              value={form.name}
+              onChange={handleChange}
+              disabled={busy}
+              error={Boolean(errors.name)}
+              helperText={helperText("name")}
+              autoComplete="name"
+            />
+
+            <TextField
+              fullWidth
+              label={t("profile.username")}
+              value={user?.username || ""}
+              slotProps={{
+                input: { readOnly: true },
+              }}
+              helperText={t("profile.usernameHint")}
+            />
+
+            <TextField
+              fullWidth
+              name="email"
+              type="email"
+              label={t("profile.email")}
+              value={form.email}
+              onChange={handleChange}
+              disabled={busy}
+              error={Boolean(errors.email)}
+              helperText={helperText("email")}
+              autoComplete="email"
+            />
+
+            <TextField
+              fullWidth
+              name="phone"
+              type="tel"
+              label={t("profile.phone")}
+              value={form.phone}
+              onChange={handleChange}
+              disabled={busy}
+              error={Boolean(errors.phone)}
+              helperText={helperText("phone")}
+              autoComplete="tel"
+            />
+
+            <TextField
+              fullWidth
+              select
+              name="preferredLanguage"
+              label={t("profile.preferredLanguage")}
+              value={form.preferredLanguage}
+              onChange={handleChange}
+              disabled={busy}
+              error={Boolean(errors.preferredLanguage)}
+              helperText={
+                helperText("preferredLanguage") ||
+                t("profile.languageHint")
+              }
+            >
+              <MenuItem value="en">
+                English
+              </MenuItem>
+
+              <MenuItem value="hi">
+                हिंदी
+              </MenuItem>
+            </TextField>
+          </Box>
+
+          <Stack
+            direction={{ xs: "column", sm: "row" }}
+            spacing={1.5}
+            sx={{
+              mt: 3,
+              justifyContent: "flex-end",
+            }}
+          >
+            <Button
+              variant="outlined"
+              onClick={handleReset}
+              disabled={busy || !isDirty}
+            >
+              {t("profile.discardChanges")}
+            </Button>
+
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={busy || !isDirty}
+              startIcon={
+                loading ? (
+                  <CircularProgress
+                    size={18}
+                    color="inherit"
+                  />
+                ) : (
+                  <SaveOutlinedIcon />
+                )
+              }
+              sx={{ minHeight: 44 }}
+            >
+              {loading
+                ? t("profile.saving")
+                : t("profile.saveChanges")}
+            </Button>
+          </Stack>
+        </Box>
+      </Stack>
+    </Card>
+  );
+}
+
+export default PersonalInformation;
+ 
+========== frontend\src\components\navigation\SidebarContent.jsx ========== 
+import {
+  Box,
+  Typography,
+  Stack,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Avatar,
+  Divider,
+  Tooltip,
+  IconButton,
+} from "@mui/material";
+
+import StorefrontRoundedIcon from "@mui/icons-material/StorefrontRounded";
+import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import usePermissions from "../../hooks/usePermissions";
+import { NavLink } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+
+import { navigationItems } from "./navigationConfig";
+
+function SidebarContent({
+  compact = false,
+  mobile = false,
+  onClose,
+}) {
+  const { t } = useTranslation();
+  const { user, filterNavigation } = usePermissions();
+
+  const visibleItems = filterNavigation(navigationItems);
+
+  const roleLabel = t(`header.${user?.role}`, {
+    defaultValue: user?.role === "manager"
+      ? "Manager"
+      : user?.role || "",
+  });
+
+  return (
+    <Box
+      sx={{
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        backgroundColor: "background.paper",
+        overflow: "hidden",
+      }}
+    >
+      {/* Brand Section */}
+      <Box
+        sx={{
+          position: "relative",
+          px: compact ? 1 : 2.5,
+          py: 3,
+          pr: mobile ? 6.5 : compact ? 1 : 2.5,
+          flexShrink: 0,
+        }}
+      >
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: "center",
+            justifyContent: compact ? "center" : "flex-start",
+          }}
+          spacing={1.2}
+        >
+          {/* Store Logo */}
+          <Box
+            sx={{
+              width: 42,
+              height: 42,
+              flexShrink: 0,
+              borderRadius: 2.5,
+              backgroundColor: "primary.main",
+              color: "#FFFFFF",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <StorefrontRoundedIcon />
+          </Box>
+
+          {/* Application Name */}
+          {!compact && (
+            <Typography
+              variant="h5"
+              fontWeight={700}
+              color="primary.dark"
+              noWrap
+              sx={{
+                fontSize: mobile
+                  ? "1.1rem"
+                  : "1.125rem",
+                minWidth: 0,
+              }}
+            >
+              ApnaStore
+            </Typography>
+          )}
+        </Stack>
+
+        {/* Mobile Close Button */}
+        {mobile && (
+          <IconButton
+            onClick={onClose}
+            aria-label={t("navigation.closeMenu")}
+            sx={{
+              position: "absolute",
+              top: "50%",
+              right: 8,
+              transform: "translateY(-50%)",
+              width: 42,
+              height: 42,
+              color: "text.secondary",
+              borderRadius: 2,
+
+              "&:hover": {
+                backgroundColor: "primary.light",
+                color: "primary.dark",
+              },
+            }}
+          >
+            <CloseRoundedIcon
+              sx={{ fontSize: 22 }}
+            />
+          </IconButton>
+        )}
+      </Box>
+
+      {/* Section Label */}
+      {!compact && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{
+            px: 3,
+            mb: 1.5,
+            fontWeight: 600,
+            textTransform: "uppercase",
+            letterSpacing: 0.6,
+          }}
+        >
+          {t("navigation.storeManagement")}
+        </Typography>
+      )}
+
+      {/* Navigation Items */}
+      <List
+        disablePadding
+        sx={{
+          px: compact ? 1 : 1.5,
+          flexGrow: 1,
+          overflowY: "auto",
+          overflowX: "hidden",
+          minHeight: 0,
+        }}
+      >
+        {visibleItems.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <Tooltip
+              key={item.id}
+              title={compact ? t(item.label) : ""}
+              placement="right"
+            >
+              <ListItemButton
+                component={NavLink}
+                to={item.path}
+                end
+                onClick={mobile ? onClose : undefined}
+                aria-label={t(item.label)}
+                sx={{
+                  minHeight: 48,
+                  mb: 0.7,
+                  px: compact ? 1 : 1.8,
+                  borderRadius: 2,
+
+                  justifyContent: compact
+                    ? "center"
+                    : "flex-start",
+
+                  color: "text.secondary",
+
+                  "&:hover": {
+                    backgroundColor: "primary.light",
+                    color: "primary.dark",
+                  },
+
+                  "&.active": {
+                    backgroundColor: "primary.light",
+                    color: "primary.dark",
+
+                    "& .MuiListItemIcon-root": {
+                      color: "primary.dark",
+                    },
+
+                    "& .MuiTypography-root": {
+                      fontWeight: 600,
+                    },
+                  },
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: compact ? 0 : 38,
+                    justifyContent: "center",
+                    color: "inherit",
+                  }}
+                >
+                  <Icon sx={{ fontSize: 22 }} />
+                </ListItemIcon>
+
+                {!compact && (
+                  <ListItemText
+                    primary={t(item.label)}
+                    slotProps={{
+                      primary: {
+                        fontSize: "0.875rem",
+                      },
+                    }}
+                  />
+                )}
+              </ListItemButton>
+            </Tooltip>
+          );
+        })}
+      </List>
+
+      {/* Account Section */}
+      <Box
+        sx={{
+          px: compact ? 1 : 2,
+          pb: 2,
+          pt: 1,
+          flexShrink: 0,
+        }}
+      >
+        <Divider sx={{ mb: 2 }} />
+
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{
+            alignItems: "center",
+            justifyContent: compact ? "center" : "flex-start",
+          }}
+        >
+          <Avatar
+            sx={{
+              width: 40,
+              height: 40,
+              backgroundColor: "primary.light",
+              color: "primary.dark",
+            }}
+          >
+            <PersonRoundedIcon />
+          </Avatar>
+
+          {!compact && (
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                variant="body2"
+                fontWeight={600}
+                noWrap
+              >
+                {user?.name || t("header.guest")}
+              </Typography>
+
+              <Typography
+                variant="caption"
+                color="text.secondary"
+              >
+                {roleLabel}
+              </Typography>
+            </Box>
+          )}
+        </Stack>
+      </Box>
+    </Box>
+  );
+}
+
+export default SidebarContent;
+ 
+========== frontend\src\components\navigation\Sidebar.jsx ========== 
+
+import {
+  Box,
+  Drawer,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
+
+import { useDispatch, useSelector } from "react-redux";
+
+import { setSidebarOpen } from "../../features/settings/settingsSlice";
+
+import SidebarContent from "./SidebarContent";
+
+import {
+  SIDEBAR_WIDTH,
+  COMPACT_SIDEBAR_WIDTH,
+} from "./navigationConfig";
+
+function Sidebar() {
+  const theme = useTheme();
+  const dispatch = useDispatch();
+
+  const { sidebarOpen, desktopSidebarOpen } =
+    useSelector((state) => state.settings);
+
+  const isDesktop = useMediaQuery(
+    theme.breakpoints.up("md")
+  );
+
+  const isLargeScreen = useMediaQuery(
+    theme.breakpoints.up("lg")
+  );
+
+  const compact = !isLargeScreen;
+
+  const drawerWidth = compact
+    ? COMPACT_SIDEBAR_WIDTH
+    : SIDEBAR_WIDTH;
+
+  const handleClose = () => {
+    dispatch(setSidebarOpen(false));
+  };
+
+  return (
+    <>
+      {/* Desktop Sidebar */}
+      {isDesktop && (
+        <Box
+          component="aside"
+          inert={!desktopSidebarOpen}
+          sx={{
+            width: desktopSidebarOpen
+              ? drawerWidth
+              : 0,
+
+            flexShrink: 0,
+            overflow: "hidden",
+
+            transition: theme.transitions.create(
+              "width",
+              {
+                duration: 250,
+              }
+            ),
+          }}
+        >
+          <Drawer
+            variant="permanent"
+            sx={{
+              width: drawerWidth,
+
+              "& .MuiDrawer-paper": {
+                width: drawerWidth,
+                boxSizing: "border-box",
+                borderRight: "1px solid",
+                borderColor: "divider",
+                overflowX: "hidden",
+
+                transform: desktopSidebarOpen
+                  ? "translateX(0)"
+                  : "translateX(-100%)",
+
+                visibility: desktopSidebarOpen
+                  ? "visible"
+                  : "hidden",
+
+                transition:
+                  "transform 250ms ease, visibility 250ms",
+              },
+            }}
+          >
+            <SidebarContent compact={compact} />
+          </Drawer>
+        </Box>
+      )}
+
+      {/* Mobile Drawer */}
+      {!isDesktop && (
+        <Drawer
+          variant="temporary"
+          open={sidebarOpen}
+          onClose={handleClose}
+          ModalProps={{
+            keepMounted: true,
+          }}
+          sx={{
+            "& .MuiDrawer-paper": {
+              width: `min(${SIDEBAR_WIDTH}px, 85vw)`,
+              boxSizing: "border-box",
+            },
+          }}
+        >
+          <SidebarContent
+            mobile
+            onClose={handleClose}
+          />
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+export default Sidebar;
+ 
+========== frontend\src\components\navigation\ProfileMenu.jsx ========== 
+import { useState } from "react";
+
+import {
+  Box,
+  Stack,
+  Avatar,
+  Typography,
+  ButtonBase,
+  Menu,
+  MenuItem,
+  ListItemIcon,
+  Divider,
+} from "@mui/material";
+
+import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
+import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
+
+import StorefrontRoundedIcon from "@mui/icons-material/StorefrontRounded";
+import { useDispatch } from "react-redux";
+
+import LogoutRoundedIcon from
+  "@mui/icons-material/LogoutRounded";
+
+import usePermissions from "../../hooks/usePermissions";
+
+import { ACTIONS } from "../../config/permissionConfig";
+
+import { logoutUser } from "../../features/auth/authThunks";
+import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+
+function ProfileMenu() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  const { can } = usePermissions();
+  const [anchorEl, setAnchorEl] = useState(null);
+
+  const user = useSelector(
+    (state) => state.auth.user
+  );
+
+  const open = Boolean(anchorEl);
+
+  const displayName =
+    user?.name || t("header.guest");
+
+  const roleLabel = t(`header.${user?.role}`, {
+    defaultValue:
+      user?.role === "manager"
+        ? "Manager"
+        : user?.role || t("header.guest"),
+  });
+
+  const handleOpen = (event) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleClose = () => {
+    setAnchorEl(null);
+  };
+
+  const handleSettings = () => {
+    handleClose();
+    navigate("/settings");
+  };
+  const handleProfile = () => {
+    handleClose();
+    navigate("/profile");
+  };
+
+  const handleLogout = () => {
+    handleClose();
+    dispatch(logoutUser());
+    navigate("/login", { replace: true });
+  };
+
+  return (
+    <>
+      <ButtonBase
+        onClick={handleOpen}
+        aria-label={t("header.profile")}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        sx={{
+          borderRadius: 2,
+          p: { xs: 0.25, sm: 0.75 },
+          flexShrink: 0,
+
+          "&:hover": {
+            backgroundColor: "primary.light",
+          },
+        }}
+      >
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center" }}
+          spacing={1}
+        >
+          <Avatar
+            sx={{
+              width: { xs: 34, sm: 40 },
+              height: { xs: 34, sm: 40 },
+              backgroundColor: "primary.light",
+              color: "primary.dark",
+            }}
+          >
+            {user?.name ? (
+              user.name.charAt(0).toUpperCase()
+            ) : (
+              <PersonRoundedIcon />
+            )}
+          </Avatar>
+
+          <Box
+            sx={{
+              textAlign: "left",
+              maxWidth: 140,
+
+              display: {
+                xs: "none",
+                lg: "block",
+              },
+            }}
+          >
+            <Typography
+              variant="body2"
+              fontWeight={600}
+              noWrap
+            >
+              {displayName}
+            </Typography>
+
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              noWrap
+            >
+              {roleLabel}
+            </Typography>
+          </Box>
+
+          <KeyboardArrowDownRoundedIcon
+            sx={{
+              color: "text.secondary",
+
+              display: {
+                xs: "none",
+                lg: "block",
+              },
+            }}
+          />
+        </Stack>
+      </ButtonBase>
+
+      {/* Profile Dropdown */}
+      <Menu
+        anchorEl={anchorEl}
+        open={open}
+        onClose={handleClose}
+        anchorOrigin={{
+          vertical: "bottom",
+          horizontal: "right",
+        }}
+        transformOrigin={{
+          vertical: "top",
+          horizontal: "right",
+        }}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 1.5,
+              width: 230,
+              maxWidth: "calc(100vw - 24px)",
+              borderRadius: 3,
+              border: "1px solid",
+              borderColor: "divider",
+              boxShadow:
+                "0 8px 30px rgba(0,0,0,0.08)",
+            },
+          },
+        }}
+      >
+        {/* Account Information */}
+        <Box sx={{ px: 2, py: 1.5 }}>
+          <Typography
+            variant="subtitle2"
+            fontWeight={700}
+            noWrap
+          >
+            {displayName}
+          </Typography>
+
+          <Typography
+            variant="caption"
+            color="text.secondary"
+          >
+            {roleLabel}
+          </Typography>
+        </Box>
+
+        <Divider />
+
+        <MenuItem onClick={handleProfile}>
+          <ListItemIcon>
+            <PersonRoundedIcon fontSize="small" />
+          </ListItemIcon>
+
+          {t("header.accountSettings")}
+        </MenuItem>
+
+        {can(ACTIONS.MANAGE_SETTINGS) && (
+          <MenuItem onClick={handleSettings}>
+            <ListItemIcon>
+              <StorefrontRoundedIcon fontSize="small" />
+            </ListItemIcon>
+
+            {t("header.manageStore")}
+          </MenuItem>
+        )}
+
+        <Divider />
+
+        <MenuItem
+          onClick={handleLogout}
+          sx={{ color: "error.main" }}
+        >
+          <ListItemIcon>
+            <LogoutRoundedIcon
+              fontSize="small"
+              sx={{ color: "error.main" }}
+            />
+          </ListItemIcon>
+
+          {t("common.logout", {
+            defaultValue: "Logout",
+          })}
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+export default ProfileMenu;
+ 
+========== frontend\src\layouts\MainLayout.jsx ========== 
+
+import { useEffect } from "react";
+
+import {
+  Box,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
+
+import {
+  Outlet,
+  useLocation,
+} from "react-router-dom";
+
+import {
+  useDispatch,
+  useSelector,
+} from "react-redux";
+
+import Sidebar from "../components/navigation/Sidebar";
+import Topbar from "../components/navigation/Topbar";
+
+import MobileBottomNav, {
+  MOBILE_NAV_HEIGHT,
+} from "../components/navigation/MobileBottomNav";
+
+import { setSidebarOpen } from "../features/settings/settingsSlice";
+
+import useNetworkStatus from "../hooks/useNetworkStatus";
+
+function MainLayout() {
+  const theme = useTheme();
+  const dispatch = useDispatch();
+  const location = useLocation();
+
+  useNetworkStatus();
+
+  const isDesktop = useMediaQuery(
+    theme.breakpoints.up("md")
+  );
+
+  const desktopSidebarOpen = useSelector(
+    (state) => state.settings.desktopSidebarOpen
+  );
+
+  // Remember desktop sidebar preference
+  useEffect(() => {
+    localStorage.setItem(
+      "apnastore_sidebar",
+      String(desktopSidebarOpen)
+    );
+  }, [desktopSidebarOpen]);
+
+  // Close mobile drawer on desktop
+  useEffect(() => {
+    if (isDesktop) {
+      dispatch(setSidebarOpen(false));
+    }
+  }, [isDesktop, dispatch]);
+
+  // Close mobile drawer when route changes
+  useEffect(() => {
+    dispatch(setSidebarOpen(false));
+  }, [location.pathname, dispatch]);
+
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        minHeight: "100dvh",
+        backgroundColor: "background.default",
+      }}
+    >
+      {/* Responsive Sidebar */}
+      <Sidebar />
+
+      {/* Main Application Area */}
+      <Box
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        {/* Top Navigation Bar */}
+        <Topbar />
+
+        {/* Current Page Content */}
+        <Box
+          component="main"
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+            width: "100%",
+
+            p: {
+              xs: 1.5,
+              sm: 2.5,
+              md: 3,
+              lg: 4,
+            },
+
+            pb: {
+              xs: `calc(${MOBILE_NAV_HEIGHT}px + 16px + env(safe-area-inset-bottom, 0px))`,
+
+              sm: `calc(${MOBILE_NAV_HEIGHT}px + 20px + env(safe-area-inset-bottom, 0px))`,
+
+              md: 3,
+              lg: 4,
+            },
+          }}
+        >
+          <Outlet />
+        </Box>
+      </Box>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav />
+    </Box>
+  );
+}
+
+export default MainLayout;
+ 
+========== frontend\src\features\auth\authSlice.js ========== 
+
+import { createSlice } from "@reduxjs/toolkit";
+
+import {
+  loginUser,
+  restoreSession,
+  updateUserProfile,
+  changeUserPassword,
+  logoutUser,
+  logoutEverywhere,
+} from "./authThunks";
+
+const initialState = {
+  user: null,
+  store: null,
+
+  isAuthenticated: false,
+  isInitialized: false,
+
+  loading: false,
+  initializing: false,
+
+  profileLoading: false,
+  passwordLoading: false,
+  logoutLoading: false,
+
+  sessionRequestId: null,
+  profileRequestId: null,
+  passwordRequestId: null,
+  logoutRequestId: null,
+
+  error: null,
+  successMessage: null,
+};
+
+const clearSession = (state) => {
+  state.user = null;
+  state.store = null;
+
+  state.isAuthenticated = false;
+  state.isInitialized = true;
+
+  state.loading = false;
+  state.initializing = false;
+
+  state.profileLoading = false;
+  state.passwordLoading = false;
+  state.logoutLoading = false;
+
+  state.sessionRequestId = null;
+  state.profileRequestId = null;
+  state.passwordRequestId = null;
+  state.logoutRequestId = null;
+
+  state.error = null;
+  state.successMessage = null;
+};
+
+const applySession = (state, data) => {
+  state.user = data?.user || null;
+  state.store = data?.store || null;
+
+  state.isAuthenticated = Boolean(state.user);
+  state.isInitialized = true;
+
+  state.loading = false;
+  state.initializing = false;
+  state.sessionRequestId = null;
+  state.error = null;
+};
+
+const authSlice = createSlice({
+  name: "auth",
+
+  initialState,
+
+  reducers: {
+    setUser: (state, action) => {
+      state.user = action.payload;
+
+      state.isAuthenticated =
+        Boolean(action.payload);
+    },
+
+    logout: (state) => {
+      clearSession(state);
+    },
+
+    setLoading: (state, action) => {
+      state.loading = action.payload;
+    },
+
+    setError: (state, action) => {
+      state.error = action.payload;
+    },
+
+    clearError: (state) => {
+      state.error = null;
+    },
+
+    clearSuccessMessage: (state) => {
+      state.successMessage = null;
+    },
+
+    sessionExpired: (state) => {
+      clearSession(state);
+
+      state.error = {
+        statusCode: 401,
+        message:
+          "Your session has expired. Please log in again.",
+      };
+    },
+  },
+
+  extraReducers: (builder) => {
+    builder
+
+      // Login
+      .addCase(loginUser.pending, (state, action) => {
+        state.loading = true;
+        state.initializing = false;
+        state.sessionRequestId = action.meta.requestId;
+        state.error = null;
+        state.successMessage = null;
+      })
+
+      .addCase(loginUser.fulfilled, (state, action) => {
+        if (
+          state.sessionRequestId !==
+          action.meta.requestId
+        ) return;
+
+        applySession(state, action.payload);
+      })
+
+      .addCase(loginUser.rejected, (state, action) => {
+        if (
+          state.sessionRequestId !==
+          action.meta.requestId
+        ) return;
+
+        clearSession(state);
+
+        state.error =
+          action.payload || action.error;
+      })
+
+      // Restore session
+      .addCase(restoreSession.pending, (state, action) => {
+        state.initializing = true;
+        state.sessionRequestId = action.meta.requestId;
+        state.error = null;
+      })
+
+      .addCase(restoreSession.fulfilled, (state, action) => {
+        if (
+          state.sessionRequestId !==
+          action.meta.requestId
+        ) return;
+
+        if (action.payload) {
+          applySession(state, action.payload);
+        } else {
+          clearSession(state);
+        }
+      })
+
+      .addCase(restoreSession.rejected, (state, action) => {
+        if (
+          state.sessionRequestId !==
+          action.meta.requestId
+        ) return;
+
+        clearSession(state);
+
+        state.error =
+          action.payload || action.error;
+      })
+
+      // Profile update
+      .addCase(updateUserProfile.pending, (state, action) => {
+        state.profileLoading = true;
+        state.profileRequestId = action.meta.requestId;
+        state.error = null;
+        state.successMessage = null;
+      })
+
+      .addCase(updateUserProfile.fulfilled, (state, action) => {
+        if (
+          state.profileRequestId !==
+          action.meta.requestId
+        ) return;
+
+        state.profileLoading = false;
+        state.profileRequestId = null;
+
+        if (state.isAuthenticated && state.user) {
+          const updatedUser =
+            action.payload?.user || action.payload;
+
+          state.user = {
+            ...state.user,
+            ...updatedUser,
+          };
+
+          state.successMessage =
+            "Profile updated successfully.";
+        }
+      })
+
+      .addCase(updateUserProfile.rejected, (state, action) => {
+        if (
+          state.profileRequestId !==
+          action.meta.requestId
+        ) return;
+
+        state.profileLoading = false;
+        state.profileRequestId = null;
+        state.error =
+          action.payload || action.error;
+      })
+
+      // Password change
+      .addCase(changeUserPassword.pending, (state, action) => {
+        state.passwordLoading = true;
+        state.passwordRequestId = action.meta.requestId;
+        state.error = null;
+        state.successMessage = null;
+      })
+
+      .addCase(changeUserPassword.fulfilled, (state, action) => {
+        if (
+          state.passwordRequestId !==
+          action.meta.requestId
+        ) return;
+
+        clearSession(state);
+
+        state.successMessage =
+          "Password changed. Please log in again.";
+      })
+
+      .addCase(changeUserPassword.rejected, (state, action) => {
+        if (
+          state.passwordRequestId !==
+          action.meta.requestId
+        ) return;
+
+        state.passwordLoading = false;
+        state.passwordRequestId = null;
+        state.error =
+          action.payload || action.error;
+      })
+
+      // Current device logout
+      .addCase(logoutUser.pending, (state) => {
+        clearSession(state);
+      })
+
+      // Global logout
+      .addCase(logoutEverywhere.pending, (state, action) => {
+        state.logoutLoading = true;
+        state.logoutRequestId = action.meta.requestId;
+        state.error = null;
+      })
+
+      .addCase(logoutEverywhere.fulfilled, (state, action) => {
+        if (
+          state.logoutRequestId !==
+          action.meta.requestId
+        ) return;
+
+        clearSession(state);
+
+        state.successMessage =
+          "Logged out from all devices.";
+      })
+
+      .addCase(logoutEverywhere.rejected, (state, action) => {
+        if (
+          state.logoutRequestId !==
+          action.meta.requestId
+        ) return;
+
+        state.logoutLoading = false;
+        state.logoutRequestId = null;
+        state.error =
+          action.payload || action.error;
+      });
+  },
+});
+
+export const {
+  setUser,
+  logout,
+  setLoading,
+  setError,
+  clearError,
+  clearSuccessMessage,
+  sessionExpired,
+} = authSlice.actions;
+
+export default authSlice.reducer;
+ 
+========== frontend\src\features\auth\authThunks.js ========== 
+
+import { createAsyncThunk } from "@reduxjs/toolkit";
+import i18n from "../../locales/i18n";
+import authService from "../../services/authService";
+
+import getApiError from "../../utils/apiError";
+
+import {
+    getAccessToken,
+    removeAccessToken,
+} from "../../utils/tokenStorage";
+
+// Login
+export const loginUser = createAsyncThunk(
+    "auth/login",
+
+    async (credentials, { rejectWithValue }) => {
+        try {
+            const data = await authService.login(credentials);
+
+            const language = data?.user?.preferredLanguage;
+
+            if (["en", "hi"].includes(language)) {
+                void i18n.changeLanguage(language).catch(() => { });
+            }
+
+            return data;
+        } catch (error) {
+            return rejectWithValue(getApiError(error));
+        }
+    },
+
+    {
+        condition: (_, { getState }) => {
+            return !getState().auth.loading;
+        },
+    }
+);
+
+// Restore existing session
+export const restoreSession = createAsyncThunk(
+    "auth/restoreSession",
+
+    async (_, { rejectWithValue }) => {
+        const token = getAccessToken();
+
+        if (!token) {
+            return null;
+        }
+
+        try {
+            const data =
+                await authService.getCurrentUser();
+
+            if (getAccessToken() !== token) {
+                return null;
+            }
+
+            const language = data?.user?.preferredLanguage;
+
+            if (["en", "hi"].includes(language)) {
+                void i18n.changeLanguage(language).catch(() => { });
+            }
+
+            return data;
+        } catch (error) {
+            const apiError = getApiError(error);
+
+            if (
+                [401, 403].includes(apiError.statusCode) &&
+                getAccessToken() === token
+            ) {
+                removeAccessToken();
+            }
+
+            return rejectWithValue(apiError);
+        }
+    },
+
+    {
+        condition: (_, { getState }) => {
+            return !getState().auth.initializing;
+        },
+    }
+);
+
+// Update personal profile
+export const updateUserProfile = createAsyncThunk(
+    "auth/updateProfile",
+
+    async (profileData, { rejectWithValue }) => {
+        try {
+            return await authService.updateProfile(
+                profileData
+            );
+        } catch (error) {
+            return rejectWithValue(getApiError(error));
+        }
+    }
+);
+
+// Change password
+export const changeUserPassword = createAsyncThunk(
+    "auth/changePassword",
+
+    async (passwordData, { rejectWithValue }) => {
+        try {
+            return await authService.changePassword(
+                passwordData
+            );
+        } catch (error) {
+            return rejectWithValue(getApiError(error));
+        }
+    }
+);
+
+// Logout from current device
+export const logoutUser = createAsyncThunk(
+    "auth/logout",
+
+    async () => {
+        authService.logout();
+
+        return null;
+    }
+);
+
+// Logout from every device
+export const logoutEverywhere = createAsyncThunk(
+    "auth/logoutEverywhere",
+
+    async (_, { rejectWithValue }) => {
+        try {
+            return await authService.logoutAllDevices();
+        } catch (error) {
+            return rejectWithValue(getApiError(error));
+        }
+    }
+);
+ 
+========== frontend\src\features\auth\authSelectors.js ========== 
+
+export const selectAuth = (state) =>
+  state.auth;
+
+export const selectCurrentUser = (state) =>
+  state.auth.user;
+
+export const selectCurrentStore = (state) =>
+  state.auth.store;
+
+export const selectIsAuthenticated = (state) =>
+  state.auth.isAuthenticated;
+
+export const selectIsInitialized = (state) =>
+  state.auth.isInitialized;
+
+export const selectAuthLoading = (state) =>
+  state.auth.loading;
+
+export const selectAuthInitializing = (state) =>
+  state.auth.initializing;
+
+export const selectAuthError = (state) =>
+  state.auth.error;
+
+export const selectAuthSuccess = (state) =>
+  state.auth.successMessage;
+
+export const selectProfileLoading = (state) =>
+  state.auth.profileLoading;
+
+export const selectPasswordLoading = (state) =>
+  state.auth.passwordLoading;
+
+export const selectLogoutLoading = (state) =>
+  state.auth.logoutLoading;
+
+export const selectUserRole = (state) =>
+  state.auth.user?.role || null;
+
+export const selectUserPermissions = (state) =>
+  state.auth.user?.permissions || null;
+
+export const selectIsOwner = (state) =>
+  state.auth.user?.role === "owner";
+
+export const selectIsManager = (state) =>
+  state.auth.user?.role === "manager";
+
+export const selectIsStaff = (state) =>
+  state.auth.user?.role === "staff";
+ 
+========== frontend\src\features\settings\settingsSlice.js ========== 
+
+import { createSlice } from "@reduxjs/toolkit";
+
+const initialState = {
+  storeName: "ApnaStore",
+  currency: "INR",
+
+  // Mobile drawer
+  sidebarOpen: false,
+
+  // Desktop sidebar
+  desktopSidebarOpen:
+    localStorage.getItem("apnastore_sidebar") !== "false",
+
+  isOnline: navigator.onLine,
+  syncStatus: "idle",
+  pendingSyncCount: 0,
+};
+
+const settingsSlice = createSlice({
+  name: "settings",
+  initialState,
+
+  reducers: {
+    setStoreName: (state, action) => {
+      state.storeName = action.payload;
+    },
+
+    toggleSidebar: (state) => {
+      state.sidebarOpen = !state.sidebarOpen;
+    },
+
+    setSidebarOpen: (state, action) => {
+      state.sidebarOpen = action.payload;
+    },
+
+    toggleDesktopSidebar: (state) => {
+      state.desktopSidebarOpen =
+        !state.desktopSidebarOpen;
+    },
+
+    setOnlineStatus: (state, action) => {
+      state.isOnline = action.payload;
+    },
+
+    setSyncStatus: (state, action) => {
+      state.syncStatus = action.payload;
+    },
+
+    setPendingSyncCount: (state, action) => {
+      state.pendingSyncCount = action.payload;
+    },
+  },
+});
+
+export const {
+  setStoreName,
+  toggleSidebar,
+  setSidebarOpen,
+  toggleDesktopSidebar,
+  setOnlineStatus,
+  setSyncStatus,
+  setPendingSyncCount,
+} = settingsSlice.actions;
+
+export default settingsSlice.reducer;
+ 
+========== frontend\src\services\authService.js ========== 
+
+import api from "./api";
+
+import {
+  setAccessToken,
+  removeAccessToken,
+} from "../utils/tokenStorage";
+
+// Login
+export const login = async (credentials) => {
+  const response = await api.post(
+    "/auth/login",
+    {
+      username: credentials.username,
+      password: credentials.password,
+    },
+    {
+      skipAuth: true,
+    }
+  );
+
+  const data = response.data.data;
+
+  if (!data?.accessToken || !data?.user) {
+    throw new Error(
+      "Invalid authentication response"
+    );
+  }
+
+  setAccessToken(data.accessToken);
+
+  return data;
+};
+
+// Retrieve authenticated user
+export const getCurrentUser = async () => {
+  const response = await api.get(
+    "/auth/me"
+  );
+
+  return response.data.data;
+};
+
+// Update personal profile
+export const updateProfile = async (
+  profileData
+) => {
+  const response = await api.patch(
+    "/auth/profile",
+    profileData
+  );
+
+  return response.data.data;
+};
+
+// Change account password
+export const changePassword = async (
+  passwordData
+) => {
+  const response = await api.patch(
+    "/auth/change-password",
+    {
+      currentPassword:
+        passwordData.currentPassword,
+
+      newPassword:
+        passwordData.newPassword,
+    }
+  );
+
+  removeAccessToken();
+
+  return response.data.data;
+};
+
+// Logout from current device
+export const logout = () => {
+  removeAccessToken();
+};
+
+// Logout from every device
+export const logoutAllDevices = async () => {
+  const response = await api.post(
+    "/auth/logout-all"
+  );
+
+  removeAccessToken();
+
+  return response.data.data;
+};
+
+const authService = {
+  login,
+  getCurrentUser,
+  updateProfile,
+  changePassword,
+  logout,
+  logoutAllDevices,
+};
+
+export default authService;
+ 
+========== frontend\src\locales\en.json ========== 
+{
+
+"profile": {
+    "title": "My profile",
+    "description": "Manage your personal information and account security.",
+    "personalInformation": "Personal information",
+    "personalDescription": "Keep your account details up to date.",
+    "fullName": "Full name",
+    "username": "Username",
+    "usernameHint": "Username cannot be changed here.",
+    "email": "Email address",
+    "phone": "Mobile number",
+    "preferredLanguage": "Preferred language",
+    "languageHint": "Saved to your account when you save changes.",
+    "saveChanges": "Save changes",
+    "discardChanges": "Discard changes",
+    "saving": "Saving...",
+    "profileSaved": "Profile updated successfully.",
+    "saveFailed": "Unable to update profile.",
+    "invalidName": "Enter a name containing 1 to 100 characters.",
+    "invalidEmail": "Enter a valid email address.",
+    "invalidPhone": "Enter a valid Indian mobile number.",
+    "invalidLanguage": "Select English or Hindi.",
+    "accountSecurity": "Account security",
+    "securityDescription": "Manage your password and account sessions.",
+    "changePassword": "Change password",
+    "changingPassword": "Changing password...",
+    "passwordDescription": "Update your password to keep your account secure.",
+    "passwordSessionWarning": "Changing your password will log you out from all devices.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "passwordHint": "At least 12 characters, maximum 72 bytes.",
+    "invalidCurrentPassword": "Enter your current password, maximum 72 bytes.",
+    "invalidNewPassword": "Use at least 12 characters and no more than 72 bytes.",
+    "samePassword": "New password must differ from your current password.",
+    "passwordMismatch": "Passwords do not match.",
+    "passwordChangeFailed": "Unable to change password.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "logoutAll": "Logout from all devices",
+    "logoutDescription": "End all existing account sessions.",
+    "logoutConfirmation": "This will log you out from every device, including this one. You will need to log in again.",
+    "loggingOut": "Logging out...",
+    "logoutFailed": "Unable to invalidate sessions.",
+    "lastLogin": "Last login",
+    "notAvailable": "Not available",
+    "active": "Active",
+    "inactive": "Inactive",
+    "permissions": "Account permissions",
+    "permissionsDescription": "Features you are authorized to manage.",
+    "allowed": "Allowed",
+    "restricted": "Restricted",
+    "canManageProducts": "Manage products",
+    "canManageInventory": "Manage inventory",
+    "canManageKhata": "Manage customer Khata",
+    "canViewProfit": "View profit",
+    "canManageExpenses": "Manage expenses",
+    "canCancelBills": "Cancel bills"
+},
+
+    "common": {
+        "appName": "ApnaStore",
+        "tagline": "Smart Billing. Simple Management.",
+        "welcome": "Welcome to ApnaStore",
+        "description": "Your smart store management companion.",
+        "search": "Search",
+        "add": "Add",
+        "edit": "Edit",
+        "delete": "Delete",
+        "save": "Save",
+        "cancel": "Cancel",
+        "confirm": "Confirm",
+        "back": "Back",
+        "loading": "Loading...",
+        "success": "Success",
+        "error": "Something went wrong",
+        "language": "Language",
+        "total": "Total",
+        "quantity": "Quantity",
+        "price": "Price",
+        "amount": "Amount",
+        "weight": "Weight",
+        "underDevelopment": "This module is under development.",
+        "pageNotFound": "Page not found",
+        "goHome": "Go to Home",
+        "login": "Login",
+        "continueToDashboard": "Continue to Dashboard"
+    },
+    "navigation": {
+        "home": "Home",
+        "dashboard": "Dashboard",
+        "billing": "New Bill",
+        "products": "Products",
+        "inventory": "Inventory",
+        "sales": "Sales History",
+        "customers": "Customer Khata",
+        "expenses": "Expenses",
+        "settings": "Settings",
+        "more": "More",
+        "logout": "Logout",
+        "storeManagement": "Store Management",
+        "storeOwner": "Store Owner",
+        "administrator": "Administrator",
+        "openMenu": "Open Menu",
+        "closeMenu": "Close Menu",
+        "hideSidebar": "Hide Sidebar",
+        "showSidebar": "Show Sidebar",
+        "khata": "Khata",
+        "mobileNavigation": "Mobile Navigation"
+    },
+    "header": {
+        "online": "Online",
+        "manager": "Manager",
+        "offline": "Offline",
+        "syncing": "Synchronizing",
+        "synced": "All changes synced",
+        "pendingSync": "{{count}} pending changes",
+        "syncError": "Synchronization failed",
+        "syncNotReady": "Cloud sync not configured",
+        "profile": "Profile",
+        "accountSettings": "Account Settings",
+        "manageStore": "Manage Store",
+        "logout": "Logout",
+        "guest": "Guest",
+        "staff": "Staff",
+        "owner": "Store Owner"
+    },
+    "dashboard": {
+        "todaySales": "Today's Sales",
+        "totalBills": "Total Bills",
+        "totalProducts": "Total Products",
+        "lowStock": "Low Stock",
+        "totalProfit": "Total Profit",
+        "quickActions": "Quick Actions",
+        "recentTransactions": "Recent Transactions",
+        "categories": "Categories",
+        "overview": "Store Overview",
+        "storeOverview": "Store overview",
+        "overviewLabel": "Your store at a glance",
+        "overviewDescription": "Manage your business, effortlessly.",
+        "todayPerformance": "Today's performance",
+        "billsToday": "Bills today",
+        "recentSales": "Recent sales",
+        "viewAll": "View all",
+        "noSales": "No sales yet",
+        "noSalesDescription": "Your completed bills will appear here.",
+        "billNumber": "Bill number",
+        "paymentMethod": "Payment method",
+        "saleAmount": "Amount",
+        "salesDate": "Date",
+        "manageProducts": "Products",
+        "manageInventory": "Inventory",
+        "customerKhata": "Khata",
+        "manageExpenses": "Expenses",
+        "dataNotConnected": "Live store data is not connected yet."
+    },
+    "billing": {
+        "newBill": "New Bill",
+        "currentBill": "Current Bill",
+        "generateBill": "Generate Bill",
+        "searchProducts": "Search products...",
+        "addToBill": "Add to Bill",
+        "sellByWeight": "Sell by Weight",
+        "sellByAmount": "Sell by Amount",
+        "sellByQuantity": "Sell by Quantity",
+        "subtotal": "Subtotal",
+        "discount": "Discount",
+        "totalPayable": "Total Payable",
+        "cash": "Cash",
+        "upi": "UPI",
+        "credit": "Credit",
+        "downloadReceipt": "Download Receipt",
+        "shareReceipt": "Share Receipt",
+        "billSuccess": "Bill generated successfully",
+        "emptyCart": "No products added yet"
+    },
+    "products": {
+        "title": "Products",
+        "addProduct": "Add Product",
+        "editProduct": "Edit Product",
+        "productName": "Product Name",
+        "category": "Category",
+        "sellingPrice": "Selling Price",
+        "purchasePrice": "Purchase Price",
+        "stock": "Available Stock",
+        "unit": "Unit",
+        "barcode": "Barcode",
+        "productImage": "Product Image"
+    },
+    "units": {
+        "kg": "Kilogram",
+        "g": "Gram",
+        "l": "Litre",
+        "ml": "Millilitre",
+        "pcs": "Pieces",
+        "packet": "Packet"
+    },
+    "categories": {
+        "all": "All",
+        "grains": "Grains",
+        "pulses": "Pulses",
+        "oil": "Oil",
+        "spices": "Spices",
+        "snacks": "Snacks",
+        "biscuits": "Biscuits",
+        "soap": "Soap",
+        "personalCare": "Personal Care",
+        "household": "Household",
+        "beverages": "Beverages",
+        "other": "Other"
+    }
+} 
+========== frontend\src\locales\hi.json ========== 
+{
+
+"profile": {
+    "title": "मेरी प्रोफाइल",
+    "description": "अपनी व्यक्तिगत जानकारी और खाते की सुरक्षा संभालें।",
+    "personalInformation": "व्यक्तिगत जानकारी",
+    "personalDescription": "अपने खाते की जानकारी अपडेट रखें।",
+    "fullName": "पूरा नाम",
+    "username": "यूजरनेम",
+    "usernameHint": "यूजरनेम यहां नहीं बदला जा सकता।",
+    "email": "ईमेल पता",
+    "phone": "मोबाइल नंबर",
+    "preferredLanguage": "पसंदीदा भाषा",
+    "languageHint": "बदलाव सेव करने पर भाषा खाते में सेव होगी।",
+    "saveChanges": "बदलाव सेव करें",
+    "discardChanges": "बदलाव रद्द करें",
+    "saving": "सेव हो रहा है...",
+    "profileSaved": "प्रोफाइल सफलतापूर्वक अपडेट हुई।",
+    "saveFailed": "प्रोफाइल अपडेट नहीं हो पाई।",
+    "invalidName": "1 से 100 अक्षरों का नाम दर्ज करें।",
+    "invalidEmail": "सही ईमेल पता दर्ज करें।",
+    "invalidPhone": "सही भारतीय मोबाइल नंबर दर्ज करें।",
+    "invalidLanguage": "अंग्रेजी या हिंदी चुनें।",
+    "accountSecurity": "खाते की सुरक्षा",
+    "securityDescription": "अपना पासवर्ड और लॉगिन सत्र संभालें।",
+    "changePassword": "पासवर्ड बदलें",
+    "changingPassword": "पासवर्ड बदल रहा है...",
+    "passwordDescription": "खाते को सुरक्षित रखने के लिए पासवर्ड अपडेट करें।",
+    "passwordSessionWarning": "पासवर्ड बदलने पर सभी डिवाइस से लॉग आउट हो जाएंगे।",
+    "currentPassword": "वर्तमान पासवर्ड",
+    "newPassword": "नया पासवर्ड",
+    "confirmPassword": "पासवर्ड की पुष्टि करें",
+    "passwordHint": "कम से कम 12 अक्षर और अधिकतम 72 बाइट।",
+    "invalidCurrentPassword": "वर्तमान पासवर्ड दर्ज करें, अधिकतम 72 बाइट।",
+    "invalidNewPassword": "कम से कम 12 अक्षर और अधिकतम 72 बाइट रखें।",
+    "samePassword": "नया पासवर्ड पुराने पासवर्ड से अलग होना चाहिए।",
+    "passwordMismatch": "दोनों पासवर्ड समान नहीं हैं।",
+    "passwordChangeFailed": "पासवर्ड नहीं बदल पाया।",
+    "showPassword": "पासवर्ड दिखाएं",
+    "hidePassword": "पासवर्ड छिपाएं",
+    "logoutAll": "सभी डिवाइस से लॉग आउट",
+    "logoutDescription": "खाते के सभी मौजूदा लॉगिन सत्र समाप्त करें।",
+    "logoutConfirmation": "इस डिवाइस सहित सभी डिवाइस से लॉग आउट हो जाएंगे। आपको दोबारा लॉग इन करना होगा।",
+    "loggingOut": "लॉग आउट हो रहा है...",
+    "logoutFailed": "लॉगिन सत्र समाप्त नहीं हो पाए।",
+    "lastLogin": "पिछला लॉगिन",
+    "notAvailable": "उपलब्ध नहीं",
+    "active": "सक्रिय",
+    "inactive": "निष्क्रिय",
+    "permissions": "खाते की अनुमतियां",
+    "permissionsDescription": "वे सुविधाएं जिन्हें संभालने की आपको अनुमति है।",
+    "allowed": "अनुमति है",
+    "restricted": "प्रतिबंधित",
+    "canManageProducts": "उत्पाद प्रबंधन",
+    "canManageInventory": "स्टॉक प्रबंधन",
+    "canManageKhata": "उधार खाता प्रबंधन",
+    "canViewProfit": "मुनाफा देखें",
+    "canManageExpenses": "खर्चों का प्रबंधन",
+    "canCancelBills": "बिल रद्द करें"
+},
+
+    "common": {
+        "appName": "ApnaStore",
+        "tagline": "स्मार्ट बिलिंग, आसान प्रबंधन।",
+        "welcome": "अपना स्टोर में आपका स्वागत है",
+        "description": "आपकी दुकान के प्रबंधन का स्मार्ट साथी।",
+        "search": "खोजें",
+        "add": "जोड़ें",
+        "edit": "बदलें",
+        "delete": "हटाएं",
+        "save": "सेव करें",
+        "cancel": "रद्द करें",
+        "confirm": "पुष्टि करें",
+        "back": "वापस",
+        "loading": "लोड हो रहा है...",
+        "success": "सफल",
+        "error": "कुछ गलत हो गया",
+        "language": "भाषा",
+        "total": "कुल",
+        "quantity": "मात्रा",
+        "price": "कीमत",
+        "amount": "राशि",
+        "weight": "वजन",
+        "underDevelopment": "इस सुविधा पर काम चल रहा है।",
+        "pageNotFound": "पेज नहीं मिला",
+        "goHome": "होम पर जाएं",
+        "login": "लॉग इन",
+        "continueToDashboard": "डैशबोर्ड पर जाएं"
+    },
+    "navigation": {
+        "home": "होम",
+        "dashboard": "डैशबोर्ड",
+        "billing": "नया बिल",
+        "products": "उत्पाद",
+        "inventory": "स्टॉक",
+        "sales": "बिक्री का रिकॉर्ड",
+        "customers": "उधार खाता",
+        "expenses": "खर्चे",
+        "settings": "सेटिंग्स",
+        "more": "और विकल्प",
+        "logout": "लॉग आउट",
+        "storeManagement": "दुकान प्रबंधन",
+        "storeOwner": "दुकान मालिक",
+        "administrator": "प्रबंधक",
+        "openMenu": "मेनू खोलें",
+        "closeMenu": "मेनू बंद करें",
+        "hideSidebar": "साइडबार छिपाएं",
+        "showSidebar": "साइडबार दिखाएं",
+        "khata": "उधार",
+        "mobileNavigation": "मोबाइल नेविगेशन"
+    },
+    "header": {
+        "online": "ऑनलाइन",
+        "manager": "प्रबंधक",
+        "offline": "ऑफलाइन",
+        "syncing": "डेटा सिंक हो रहा है",
+        "synced": "सभी बदलाव सिंक हो गए",
+        "pendingSync": "{{count}} बदलाव बाकी हैं",
+        "syncError": "डेटा सिंक नहीं हो पाया",
+        "syncNotReady": "क्लाउड सिंक अभी उपलब्ध नहीं है",
+        "profile": "प्रोफाइल",
+        "accountSettings": "खाता सेटिंग्स",
+        "manageStore": "दुकान प्रबंधन",
+        "logout": "लॉग आउट",
+        "guest": "अतिथि",
+        "staff": "कर्मचारी",
+        "owner": "दुकान मालिक"
+    },
+    "dashboard": {
+        "todaySales": "आज की बिक्री",
+        "totalBills": "कुल बिल",
+        "totalProducts": "कुल उत्पाद",
+        "lowStock": "कम स्टॉक",
+        "totalProfit": "कुल मुनाफा",
+        "quickActions": "त्वरित विकल्प",
+        "recentTransactions": "हाल के लेनदेन",
+        "categories": "श्रेणियाँ",
+        "overview": "दुकान की जानकारी",
+        "storeOverview": "दुकान का विवरण",
+        "overviewLabel": "आपकी दुकान एक नज़र में",
+        "overviewDescription": "अपनी दुकान को आसानी से संभालें।",
+        "todayPerformance": "आज का कारोबार",
+        "billsToday": "आज के बिल",
+        "recentSales": "हाल की बिक्री",
+        "viewAll": "सभी देखें",
+        "noSales": "अभी कोई बिक्री नहीं हुई",
+        "noSalesDescription": "आपके पूरे हुए बिल यहां दिखाई देंगे।",
+        "billNumber": "बिल नंबर",
+        "paymentMethod": "भुगतान का तरीका",
+        "saleAmount": "राशि",
+        "salesDate": "तारीख",
+        "manageProducts": "उत्पाद",
+        "manageInventory": "स्टॉक",
+        "customerKhata": "उधार खाता",
+        "manageExpenses": "खर्चे",
+        "dataNotConnected": "दुकान का लाइव डेटा अभी जुड़ा नहीं है।"
+    },
+    "billing": {
+        "newBill": "नया बिल",
+        "currentBill": "वर्तमान बिल",
+        "generateBill": "बिल बनाएं",
+        "searchProducts": "सामान खोजें...",
+        "addToBill": "बिल में जोड़ें",
+        "sellByWeight": "वजन के अनुसार",
+        "sellByAmount": "रुपये के अनुसार",
+        "sellByQuantity": "संख्या के अनुसार",
+        "subtotal": "उप-योग",
+        "discount": "छूट",
+        "totalPayable": "कुल देय राशि",
+        "cash": "नकद",
+        "upi": "यूपीआई",
+        "credit": "उधार",
+        "downloadReceipt": "बिल डाउनलोड करें",
+        "shareReceipt": "बिल शेयर करें",
+        "billSuccess": "बिल सफलतापूर्वक बन गया",
+        "emptyCart": "अभी कोई सामान नहीं जोड़ा गया"
+    },
+    "products": {
+        "title": "उत्पाद",
+        "addProduct": "नया सामान जोड़ें",
+        "editProduct": "सामान में बदलाव करें",
+        "productName": "सामान का नाम",
+        "category": "श्रेणी",
+        "sellingPrice": "बिक्री मूल्य",
+        "purchasePrice": "खरीद मूल्य",
+        "stock": "उपलब्ध स्टॉक",
+        "unit": "इकाई",
+        "barcode": "बारकोड",
+        "productImage": "सामान की फोटो"
+    },
+    "units": {
+        "kg": "किलोग्राम",
+        "g": "ग्राम",
+        "l": "लीटर",
+        "ml": "मिलीलीटर",
+        "pcs": "नग",
+        "packet": "पैकेट"
+    },
+    "categories": {
+        "all": "सभी",
+        "grains": "अनाज",
+        "pulses": "दालें",
+        "oil": "तेल",
+        "spices": "मसाले",
+        "snacks": "नमकीन",
+        "biscuits": "बिस्कुट",
+        "soap": "साबुन",
+        "personalCare": "व्यक्तिगत देखभाल",
+        "household": "घरेलू सामान",
+        "beverages": "पेय पदार्थ",
+        "other": "अन्य"
+    }
+}

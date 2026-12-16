@@ -1,4 +1,3 @@
-
 import {
   Box,
   Stack,
@@ -11,7 +10,9 @@ import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import WarehouseOutlinedIcon from "@mui/icons-material/WarehouseOutlined";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
+import usePermissions from "../../hooks/usePermissions";
 
+import { ACTIONS } from "../../config/permissionConfig";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -45,7 +46,19 @@ const actions = [
 function QuickActions() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { can, canAccess } = usePermissions();
 
+  const visibleActions = actions.filter((action) => {
+    if (action.id === "products") {
+      return can(ACTIONS.MANAGE_PRODUCTS);
+    }
+
+    return canAccess(action.path);
+  });
+
+  if (visibleActions.length === 0) {
+    return null;
+  }
   return (
     <Stack spacing={2}>
       <Typography
@@ -61,14 +74,14 @@ function QuickActions() {
           display: "grid",
 
           gridTemplateColumns: {
-            xs: "repeat(2, minmax(0, 1fr))",
-            sm: "repeat(4, minmax(0, 1fr))",
+            xs: `repeat(${Math.min(2, visibleActions.length)}, minmax(0, 1fr))`,
+            sm: `repeat(${visibleActions.length}, minmax(0, 1fr))`,
           },
 
           gap: { xs: 1.5, sm: 2 },
         }}
       >
-        {actions.map((action) => {
+        {visibleActions.map((action) => {
           const Icon = action.icon;
 
           return (
@@ -95,8 +108,7 @@ function QuickActions() {
               >
                 <Stack
                   spacing={1.5}
-                  alignItems="center"
-                  textAlign="center"
+                  sx={{ alignItems: "center", textAlign: "center" }}
                 >
                   <Box
                     sx={{

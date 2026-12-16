@@ -28,6 +28,10 @@ import ConnectionStatus from "./ConnectionStatus";
 import ProfileMenu from "./ProfileMenu";
 
 import {
+  selectCurrentStore,
+} from "../../features/auth/authSelectors";
+
+import {
   toggleSidebar,
   toggleDesktopSidebar,
 } from "../../features/settings/settingsSlice";
@@ -41,10 +45,24 @@ function Topbar() {
   const theme = useTheme();
   const dispatch = useDispatch();
   const location = useLocation();
-  const { t } = useTranslation();
+
+  const { t, i18n } = useTranslation();
+
+  const store = useSelector(selectCurrentStore);
+
+  const storeName =
+    (i18n.resolvedLanguage?.startsWith("hi")
+      ? store?.nameHindi?.trim()
+      : "") ||
+    store?.name?.trim() ||
+    "ApnaStore";
 
   const isDesktop = useMediaQuery(
     theme.breakpoints.up("md")
+  );
+
+  const isLargeDesktop = useMediaQuery(
+    theme.breakpoints.up("lg")
   );
 
   const {
@@ -55,6 +73,9 @@ function Topbar() {
   const isSidebarVisible = isDesktop
     ? desktopSidebarOpen
     : sidebarOpen;
+
+  const isExpandedSidebar =
+    isLargeDesktop && desktopSidebarOpen;
 
   const handleSidebarToggle = () => {
     if (isDesktop) {
@@ -70,9 +91,20 @@ function Topbar() {
       location.pathname.startsWith(`${item.path}/`)
   );
 
-  const pageTitle = currentPage
-    ? t(currentPage.label)
-    : "ApnaStore";
+  const pageTitle =
+    location.pathname === "/profile"
+      ? t("profile.title")
+      : currentPage
+        ? t(currentPage.label)
+        : t("navigation.storeManagement");
+
+  const headerTitle = isExpandedSidebar
+    ? pageTitle
+    : storeName;
+
+  const headerSubtitle = isExpandedSidebar
+    ? t("navigation.storeManagement")
+    : pageTitle;
 
   const toggleLabel = isSidebarVisible
     ? t("navigation.hideSidebar")
@@ -87,7 +119,6 @@ function Topbar() {
         color: "text.primary",
         borderBottom: "1px solid",
         borderColor: "divider",
-
         pt: "env(safe-area-inset-top, 0px)",
       }}
     >
@@ -136,7 +167,7 @@ function Topbar() {
           </IconButton>
         </Tooltip>
 
-        {/* Current Page Title */}
+        {/* Dynamic Store and Page Title */}
         <Box
           sx={{
             flexGrow: 1,
@@ -144,33 +175,38 @@ function Topbar() {
             overflow: "hidden",
           }}
         >
-          <Typography
-            variant="h6"
-            fontWeight={600}
-            noWrap
-            title={pageTitle}
-            sx={{
-              fontSize: {
-                xs: "0.875rem",
-                sm: "1rem",
-                lg: "1.125rem",
-              },
-            }}
-          >
-            {pageTitle}
-          </Typography>
+          <Tooltip title={headerTitle}>
+            <Typography
+              variant="h6"
+              noWrap
+              sx={{
+                fontWeight: 600,
+                lineHeight: 1.4,
+
+                fontSize: {
+                  xs: "0.875rem",
+                  sm: "1rem",
+                  lg: "1.125rem",
+                },
+              }}
+            >
+              {headerTitle}
+            </Typography>
+          </Tooltip>
 
           <Typography
             variant="caption"
             color="text.secondary"
+            noWrap
             sx={{
               display: {
                 xs: "none",
-                lg: "block",
+                sm: "block",
               },
+              lineHeight: 1.4,
             }}
           >
-            {t("navigation.storeManagement")}
+            {headerSubtitle}
           </Typography>
         </Box>
 

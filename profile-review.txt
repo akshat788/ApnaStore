@@ -1,0 +1,2062 @@
+ 
+========== frontend\src\features\auth\authSlice.js ========== 
+
+import { createSlice } from "@reduxjs/toolkit";
+
+import {
+  loginUser,
+  restoreSession,
+  updateUserProfile,
+  changeUserPassword,
+  logoutUser,
+  logoutEverywhere,
+} from "./authThunks";
+
+const initialState = {
+  user: null,
+  store: null,
+
+  isAuthenticated: false,
+  isInitialized: false,
+
+  loading: false,
+  initializing: false,
+
+  profileLoading: false,
+  passwordLoading: false,
+  logoutLoading: false,
+
+  sessionRequestId: null,
+  profileRequestId: null,
+  passwordRequestId: null,
+  logoutRequestId: null,
+
+  error: null,
+  successMessage: null,
+};
+
+const clearSession = (state) => {
+  state.user = null;
+  state.store = null;
+
+  state.isAuthenticated = false;
+  state.isInitialized = true;
+
+  state.loading = false;
+  state.initializing = false;
+
+  state.profileLoading = false;
+  state.passwordLoading = false;
+  state.logoutLoading = false;
+
+  state.sessionRequestId = null;
+  state.profileRequestId = null;
+  state.passwordRequestId = null;
+  state.logoutRequestId = null;
+
+  state.error = null;
+  state.successMessage = null;
+};
+
+const applySession = (state, data) => {
+  state.user = data?.user || null;
+  state.store = data?.store || null;
+
+  state.isAuthenticated = Boolean(state.user);
+  state.isInitialized = true;
+
+  state.loading = false;
+  state.initializing = false;
+  state.sessionRequestId = null;
+  state.error = null;
+};
+
+const authSlice = createSlice({
+  name: "auth",
+
+  initialState,
+
+  reducers: {
+    setUser: (state, action) => {
+      state.user = action.payload;
+
+      state.isAuthenticated =
+        Boolean(action.payload);
+    },
+
+    logout: (state) => {
+      clearSession(state);
+    },
+
+    setLoading: (state, action) => {
+      state.loading = action.payload;
+    },
+
+    setError: (state, action) => {
+      state.error = action.payload;
+    },
+
+    clearError: (state) => {
+      state.error = null;
+    },
+
+    clearSuccessMessage: (state) => {
+      state.successMessage = null;
+    },
+
+    sessionExpired: (state) => {
+      clearSession(state);
+
+      state.error = {
+        statusCode: 401,
+        message:
+          "Your session has expired. Please log in again.",
+      };
+    },
+  },
+
+  extraReducers: (builder) => {
+    builder
+
+      // Login
+      .addCase(loginUser.pending, (state, action) => {
+        state.loading = true;
+        state.initializing = false;
+        state.sessionRequestId = action.meta.requestId;
+        state.error = null;
+        state.successMessage = null;
+      })
+
+      .addCase(loginUser.fulfilled, (state, action) => {
+        if (
+          state.sessionRequestId !==
+          action.meta.requestId
+        ) return;
+
+        applySession(state, action.payload);
+      })
+
+      .addCase(loginUser.rejected, (state, action) => {
+        if (
+          state.sessionRequestId !==
+          action.meta.requestId
+        ) return;
+
+        clearSession(state);
+
+        state.error =
+          action.payload || action.error;
+      })
+
+      // Restore session
+      .addCase(restoreSession.pending, (state, action) => {
+        state.initializing = true;
+        state.sessionRequestId = action.meta.requestId;
+        state.error = null;
+      })
+
+      .addCase(restoreSession.fulfilled, (state, action) => {
+        if (
+          state.sessionRequestId !==
+          action.meta.requestId
+        ) return;
+
+        if (action.payload) {
+          applySession(state, action.payload);
+        } else {
+          clearSession(state);
+        }
+      })
+
+      .addCase(restoreSession.rejected, (state, action) => {
+        if (
+          state.sessionRequestId !==
+          action.meta.requestId
+        ) return;
+
+        clearSession(state);
+
+        state.error =
+          action.payload || action.error;
+      })
+
+      // Profile update
+      .addCase(updateUserProfile.pending, (state, action) => {
+        state.profileLoading = true;
+        state.profileRequestId = action.meta.requestId;
+        state.error = null;
+        state.successMessage = null;
+      })
+
+      .addCase(updateUserProfile.fulfilled, (state, action) => {
+        if (
+          state.profileRequestId !==
+          action.meta.requestId
+        ) return;
+
+        state.profileLoading = false;
+        state.profileRequestId = null;
+
+        if (state.isAuthenticated && state.user) {
+          const updatedUser =
+            action.payload?.user || action.payload;
+
+          state.user = {
+            ...state.user,
+            ...updatedUser,
+          };
+
+          state.successMessage =
+            "Profile updated successfully.";
+        }
+      })
+
+      .addCase(updateUserProfile.rejected, (state, action) => {
+        if (
+          state.profileRequestId !==
+          action.meta.requestId
+        ) return;
+
+        state.profileLoading = false;
+        state.profileRequestId = null;
+        state.error =
+          action.payload || action.error;
+      })
+
+      // Password change
+      .addCase(changeUserPassword.pending, (state, action) => {
+        state.passwordLoading = true;
+        state.passwordRequestId = action.meta.requestId;
+        state.error = null;
+        state.successMessage = null;
+      })
+
+      .addCase(changeUserPassword.fulfilled, (state, action) => {
+        if (
+          state.passwordRequestId !==
+          action.meta.requestId
+        ) return;
+
+        clearSession(state);
+
+        state.successMessage =
+          "Password changed. Please log in again.";
+      })
+
+      .addCase(changeUserPassword.rejected, (state, action) => {
+        if (
+          state.passwordRequestId !==
+          action.meta.requestId
+        ) return;
+
+        state.passwordLoading = false;
+        state.passwordRequestId = null;
+        state.error =
+          action.payload || action.error;
+      })
+
+      // Current device logout
+      .addCase(logoutUser.pending, (state) => {
+        clearSession(state);
+      })
+
+      // Global logout
+      .addCase(logoutEverywhere.pending, (state, action) => {
+        state.logoutLoading = true;
+        state.logoutRequestId = action.meta.requestId;
+        state.error = null;
+      })
+
+      .addCase(logoutEverywhere.fulfilled, (state, action) => {
+        if (
+          state.logoutRequestId !==
+          action.meta.requestId
+        ) return;
+
+        clearSession(state);
+
+        state.successMessage =
+          "Logged out from all devices.";
+      })
+
+      .addCase(logoutEverywhere.rejected, (state, action) => {
+        if (
+          state.logoutRequestId !==
+          action.meta.requestId
+        ) return;
+
+        state.logoutLoading = false;
+        state.logoutRequestId = null;
+        state.error =
+          action.payload || action.error;
+      });
+  },
+});
+
+export const {
+  setUser,
+  logout,
+  setLoading,
+  setError,
+  clearError,
+  clearSuccessMessage,
+  sessionExpired,
+} = authSlice.actions;
+
+export default authSlice.reducer;
+ 
+========== frontend\src\features\auth\authThunks.js ========== 
+
+import { createAsyncThunk } from "@reduxjs/toolkit";
+
+import authService from "../../services/authService";
+
+import getApiError from "../../utils/apiError";
+
+import {
+  getAccessToken,
+  removeAccessToken,
+} from "../../utils/tokenStorage";
+
+// Login
+export const loginUser = createAsyncThunk(
+  "auth/login",
+
+  async (credentials, { rejectWithValue }) => {
+    try {
+      return await authService.login(credentials);
+    } catch (error) {
+      return rejectWithValue(getApiError(error));
+    }
+  },
+
+  {
+    condition: (_, { getState }) => {
+      return !getState().auth.loading;
+    },
+  }
+);
+
+// Restore existing session
+export const restoreSession = createAsyncThunk(
+  "auth/restoreSession",
+
+  async (_, { rejectWithValue }) => {
+    const token = getAccessToken();
+
+    if (!token) {
+      return null;
+    }
+
+    try {
+      const data =
+        await authService.getCurrentUser();
+
+      if (getAccessToken() !== token) {
+        return null;
+      }
+
+      return data;
+    } catch (error) {
+      const apiError = getApiError(error);
+
+      if (
+        [401, 403].includes(apiError.statusCode) &&
+        getAccessToken() === token
+      ) {
+        removeAccessToken();
+      }
+
+      return rejectWithValue(apiError);
+    }
+  },
+
+  {
+    condition: (_, { getState }) => {
+      return !getState().auth.initializing;
+    },
+  }
+);
+
+// Update personal profile
+export const updateUserProfile = createAsyncThunk(
+  "auth/updateProfile",
+
+  async (profileData, { rejectWithValue }) => {
+    try {
+      return await authService.updateProfile(
+        profileData
+      );
+    } catch (error) {
+      return rejectWithValue(getApiError(error));
+    }
+  }
+);
+
+// Change password
+export const changeUserPassword = createAsyncThunk(
+  "auth/changePassword",
+
+  async (passwordData, { rejectWithValue }) => {
+    try {
+      return await authService.changePassword(
+        passwordData
+      );
+    } catch (error) {
+      return rejectWithValue(getApiError(error));
+    }
+  }
+);
+
+// Logout from current device
+export const logoutUser = createAsyncThunk(
+  "auth/logout",
+
+  async () => {
+    authService.logout();
+
+    return null;
+  }
+);
+
+// Logout from every device
+export const logoutEverywhere = createAsyncThunk(
+  "auth/logoutEverywhere",
+
+  async (_, { rejectWithValue }) => {
+    try {
+      return await authService.logoutAllDevices();
+    } catch (error) {
+      return rejectWithValue(getApiError(error));
+    }
+  }
+);
+ 
+========== frontend\src\features\auth\authSelectors.js ========== 
+
+export const selectAuth = (state) =>
+  state.auth;
+
+export const selectCurrentUser = (state) =>
+  state.auth.user;
+
+export const selectCurrentStore = (state) =>
+  state.auth.store;
+
+export const selectIsAuthenticated = (state) =>
+  state.auth.isAuthenticated;
+
+export const selectIsInitialized = (state) =>
+  state.auth.isInitialized;
+
+export const selectAuthLoading = (state) =>
+  state.auth.loading;
+
+export const selectAuthInitializing = (state) =>
+  state.auth.initializing;
+
+export const selectAuthError = (state) =>
+  state.auth.error;
+
+export const selectAuthSuccess = (state) =>
+  state.auth.successMessage;
+
+export const selectProfileLoading = (state) =>
+  state.auth.profileLoading;
+
+export const selectPasswordLoading = (state) =>
+  state.auth.passwordLoading;
+
+export const selectLogoutLoading = (state) =>
+  state.auth.logoutLoading;
+
+export const selectUserRole = (state) =>
+  state.auth.user?.role || null;
+
+export const selectUserPermissions = (state) =>
+  state.auth.user?.permissions || null;
+
+export const selectIsOwner = (state) =>
+  state.auth.user?.role === "owner";
+
+export const selectIsManager = (state) =>
+  state.auth.user?.role === "manager";
+
+export const selectIsStaff = (state) =>
+  state.auth.user?.role === "staff";
+ 
+========== frontend\src\services\authService.js ========== 
+
+import api from "./api";
+
+import {
+  setAccessToken,
+  removeAccessToken,
+} from "../utils/tokenStorage";
+
+// Login
+export const login = async (credentials) => {
+  const response = await api.post(
+    "/auth/login",
+    {
+      username: credentials.username,
+      password: credentials.password,
+    },
+    {
+      skipAuth: true,
+    }
+  );
+
+  const data = response.data.data;
+
+  if (!data?.accessToken || !data?.user) {
+    throw new Error(
+      "Invalid authentication response"
+    );
+  }
+
+  setAccessToken(data.accessToken);
+
+  return data;
+};
+
+// Retrieve authenticated user
+export const getCurrentUser = async () => {
+  const response = await api.get(
+    "/auth/me"
+  );
+
+  return response.data.data;
+};
+
+// Update personal profile
+export const updateProfile = async (
+  profileData
+) => {
+  const response = await api.patch(
+    "/auth/profile",
+    profileData
+  );
+
+  return response.data.data;
+};
+
+// Change account password
+export const changePassword = async (
+  passwordData
+) => {
+  const response = await api.patch(
+    "/auth/change-password",
+    {
+      currentPassword:
+        passwordData.currentPassword,
+
+      newPassword:
+        passwordData.newPassword,
+    }
+  );
+
+  removeAccessToken();
+
+  return response.data.data;
+};
+
+// Logout from current device
+export const logout = () => {
+  removeAccessToken();
+};
+
+// Logout from every device
+export const logoutAllDevices = async () => {
+  const response = await api.post(
+    "/auth/logout-all"
+  );
+
+  removeAccessToken();
+
+  return response.data.data;
+};
+
+const authService = {
+  login,
+  getCurrentUser,
+  updateProfile,
+  changePassword,
+  logout,
+  logoutAllDevices,
+};
+
+export default authService;
+ 
+========== frontend\src\components\common\PasswordField.jsx ========== 
+
+import { useState } from "react";
+
+import {
+  TextField,
+  InputAdornment,
+  IconButton,
+} from "@mui/material";
+
+import LockOutlinedIcon from
+  "@mui/icons-material/LockOutlined";
+
+import VisibilityOutlinedIcon from
+  "@mui/icons-material/VisibilityOutlined";
+
+import VisibilityOffOutlinedIcon from
+  "@mui/icons-material/VisibilityOffOutlined";
+
+function PasswordField({
+  showPasswordLabel = "Show password",
+  hidePasswordLabel = "Hide password",
+  ...props
+}) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <TextField
+      {...props}
+      fullWidth
+      type={visible ? "text" : "password"}
+      slotProps={{
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <LockOutlinedIcon
+                sx={{
+                  fontSize: 20,
+                  color: "text.secondary",
+                }}
+              />
+            </InputAdornment>
+          ),
+
+          endAdornment: (
+            <InputAdornment position="end">
+              <IconButton
+                type="button"
+                edge="end"
+                aria-label={
+                  visible
+                    ? hidePasswordLabel
+                    : showPasswordLabel
+                }
+                aria-pressed={visible}
+                onClick={() =>
+                  setVisible((previous) => !previous)
+                }
+                onMouseDown={(event) =>
+                  event.preventDefault()
+                }
+              >
+                {visible ? (
+                  <VisibilityOffOutlinedIcon
+                    fontSize="small"
+                  />
+                ) : (
+                  <VisibilityOutlinedIcon
+                    fontSize="small"
+                  />
+                )}
+              </IconButton>
+            </InputAdornment>
+          ),
+        },
+      }}
+    />
+  );
+}
+
+export default PasswordField;
+ 
+========== frontend\src\components\common\LanguageSwitcher.jsx ========== 
+
+import {
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@mui/material";
+
+import { useTranslation } from "react-i18next";
+
+function LanguageSwitcher() {
+  const { i18n, t } = useTranslation();
+
+  const handleLanguageChange = (_, newLanguage) => {
+    if (newLanguage) {
+      i18n.changeLanguage(newLanguage);
+    }
+  };
+
+  return (
+    <ToggleButtonGroup
+      value={i18n.resolvedLanguage || "en"}
+      exclusive
+      onChange={handleLanguageChange}
+      size="small"
+      aria-label={t("common.language")}
+      sx={{
+        backgroundColor: "background.paper",
+
+        "& .MuiToggleButton-root": {
+          px: 2,
+          py: 0.8,
+          borderColor: "divider",
+          textTransform: "none",
+          fontWeight: 600,
+        },
+
+        "& .Mui-selected": {
+          backgroundColor: "primary.light",
+          color: "primary.dark",
+
+          "&:hover": {
+            backgroundColor: "primary.light",
+          },
+        },
+      }}
+    >
+      <ToggleButton value="en">
+        English
+      </ToggleButton>
+
+      <ToggleButton value="hi">
+        हिंदी
+      </ToggleButton>
+    </ToggleButtonGroup>
+  );
+}
+
+export default LanguageSwitcher;
+ 
+========== frontend\src\components\navigation\ProfileMenu.jsx ========== 
+import { useState } from "react";
+
+import {
+  Box,
+  Stack,
+  Avatar,
+  Typography,
+  ButtonBase,
+  Menu,
+  MenuItem,
+  ListItemIcon,
+  Divider,
+} from "@mui/material";
+
+import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
+import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
+
+import StorefrontRoundedIcon from "@mui/icons-material/StorefrontRounded";
+import { useDispatch } from "react-redux";
+
+import LogoutRoundedIcon from
+  "@mui/icons-material/LogoutRounded";
+
+import usePermissions from "../../hooks/usePermissions";
+
+import { ACTIONS } from "../../config/permissionConfig";
+
+import { logoutUser } from "../../features/auth/authThunks";
+import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+
+function ProfileMenu() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  const { can } = usePermissions();
+  const [anchorEl, setAnchorEl] = useState(null);
+
+  const user = useSelector(
+    (state) => state.auth.user
+  );
+
+  const open = Boolean(anchorEl);
+
+  const displayName =
+    user?.name || t("header.guest");
+
+  const roleLabel = t(`header.${user?.role}`, {
+    defaultValue:
+      user?.role === "manager"
+        ? "Manager"
+        : user?.role || t("header.guest"),
+  });
+
+  const handleOpen = (event) => {
+    setAnchorEl(event.currentTarget);
+  };
+
+  const handleClose = () => {
+    setAnchorEl(null);
+  };
+
+  const handleSettings = () => {
+    handleClose();
+    navigate("/settings");
+  };
+  const handleProfile = () => {
+    handleClose();
+    navigate("/profile");
+  };
+
+  const handleLogout = () => {
+    handleClose();
+    dispatch(logoutUser());
+    navigate("/login", { replace: true });
+  };
+
+  return (
+    <>
+      <ButtonBase
+        onClick={handleOpen}
+        aria-label={t("header.profile")}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        sx={{
+          borderRadius: 2,
+          p: { xs: 0.25, sm: 0.75 },
+          flexShrink: 0,
+
+          "&:hover": {
+            backgroundColor: "primary.light",
+          },
+        }}
+      >
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center" }}
+          spacing={1}
+        >
+          <Avatar
+            sx={{
+              width: { xs: 34, sm: 40 },
+              height: { xs: 34, sm: 40 },
+              backgroundColor: "primary.light",
+              color: "primary.dark",
+            }}
+          >
+            {user?.name ? (
+              user.name.charAt(0).toUpperCase()
+            ) : (
+              <PersonRoundedIcon />
+            )}
+          </Avatar>
+
+          <Box
+            sx={{
+              textAlign: "left",
+              maxWidth: 140,
+
+              display: {
+                xs: "none",
+                lg: "block",
+              },
+            }}
+          >
+            <Typography
+              variant="body2"
+              fontWeight={600}
+              noWrap
+            >
+              {displayName}
+            </Typography>
+
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              noWrap
+            >
+              {roleLabel}
+            </Typography>
+          </Box>
+
+          <KeyboardArrowDownRoundedIcon
+            sx={{
+              color: "text.secondary",
+
+              display: {
+                xs: "none",
+                lg: "block",
+              },
+            }}
+          />
+        </Stack>
+      </ButtonBase>
+
+      {/* Profile Dropdown */}
+      <Menu
+        anchorEl={anchorEl}
+        open={open}
+        onClose={handleClose}
+        anchorOrigin={{
+          vertical: "bottom",
+          horizontal: "right",
+        }}
+        transformOrigin={{
+          vertical: "top",
+          horizontal: "right",
+        }}
+        slotProps={{
+          paper: {
+            sx: {
+              mt: 1.5,
+              width: 230,
+              maxWidth: "calc(100vw - 24px)",
+              borderRadius: 3,
+              border: "1px solid",
+              borderColor: "divider",
+              boxShadow:
+                "0 8px 30px rgba(0,0,0,0.08)",
+            },
+          },
+        }}
+      >
+        {/* Account Information */}
+        <Box sx={{ px: 2, py: 1.5 }}>
+          <Typography
+            variant="subtitle2"
+            fontWeight={700}
+            noWrap
+          >
+            {displayName}
+          </Typography>
+
+          <Typography
+            variant="caption"
+            color="text.secondary"
+          >
+            {roleLabel}
+          </Typography>
+        </Box>
+
+        <Divider />
+
+        <MenuItem onClick={handleProfile}>
+          <ListItemIcon>
+            <PersonRoundedIcon fontSize="small" />
+          </ListItemIcon>
+
+          {t("header.accountSettings")}
+        </MenuItem>
+
+        {can(ACTIONS.MANAGE_SETTINGS) && (
+          <MenuItem onClick={handleSettings}>
+            <ListItemIcon>
+              <StorefrontRoundedIcon fontSize="small" />
+            </ListItemIcon>
+
+            {t("header.manageStore")}
+          </MenuItem>
+        )}
+
+        <Divider />
+
+        <MenuItem
+          onClick={handleLogout}
+          sx={{ color: "error.main" }}
+        >
+          <ListItemIcon>
+            <LogoutRoundedIcon
+              fontSize="small"
+              sx={{ color: "error.main" }}
+            />
+          </ListItemIcon>
+
+          {t("common.logout", {
+            defaultValue: "Logout",
+          })}
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
+
+export default ProfileMenu;
+ 
+========== frontend\src\hooks\usePermissions.js ========== 
+
+import { useMemo } from "react";
+import { useSelector } from "react-redux";
+
+import {
+  selectCurrentUser,
+  selectIsAuthenticated,
+} from "../features/auth/authSelectors";
+
+import {
+  hasPermission,
+  canPerformAction,
+  canAccessRoute,
+  getUserCapabilities,
+  getEffectivePermissions,
+  filterNavigationItems,
+} from "../utils/permissions";
+
+function usePermissions() {
+  const currentUser = useSelector(
+    selectCurrentUser
+  );
+
+  const isAuthenticated = useSelector(
+    selectIsAuthenticated
+  );
+
+  const user = isAuthenticated
+    ? currentUser
+    : null;
+
+  return useMemo(() => {
+    const capabilities =
+      getUserCapabilities(user);
+
+    return {
+      user,
+      role: user?.role || null,
+
+      isOwner: user?.role === "owner",
+      isManager: user?.role === "manager",
+      isStaff: user?.role === "staff",
+
+      permissions:
+        getEffectivePermissions(user),
+
+      capabilities,
+
+      hasPermission: (permission) =>
+        hasPermission(user, permission),
+
+      can: (action) =>
+        canPerformAction(user, action),
+
+      canAccess: (path) =>
+        canAccessRoute(user, path),
+
+      filterNavigation: (items) =>
+        filterNavigationItems(items, user),
+    };
+  }, [user]);
+}
+
+export default usePermissions;
+ 
+========== frontend\src\routes\AppRoutes.jsx ========== 
+
+import {
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
+
+import MainLayout from "../layouts/MainLayout";
+
+import Login from "../pages/auth/Login";
+import Dashboard from "../pages/dashboard/Dashboard";
+import Billing from "../pages/billing/Billing";
+import Products from "../pages/products/Products";
+import Inventory from "../pages/inventory/Inventory";
+import Sales from "../pages/sales/Sales";
+import Customers from "../pages/customers/Customers";
+import Expenses from "../pages/expenses/Expenses";
+import Settings from "../pages/settings/Settings";
+import NotFound from "../pages/NotFound";
+
+import PagePlaceholder from
+  "../components/common/PagePlaceholder";
+
+import ProtectedRoute from "./ProtectedRoute";
+import PublicRoute from "./PublicRoute";
+import PermissionRoute from "./PermissionRoute";
+
+import { useTranslation } from "react-i18next";
+
+function ProfilePlaceholder() {
+  const { i18n } = useTranslation();
+
+  return (
+    <PagePlaceholder
+      title={
+        i18n.resolvedLanguage?.startsWith("hi")
+          ? "मेरी प्रोफ़ाइल"
+          : "My profile"
+      }
+    />
+  );
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<PublicRoute />}>
+        <Route
+          path="/login"
+          element={<Login />}
+        />
+      </Route>
+
+      <Route element={<ProtectedRoute />}>
+        <Route element={<MainLayout />}>
+          <Route
+            index
+            element={
+              <Navigate
+                to="/dashboard"
+                replace
+              />
+            }
+          />
+
+          <Route
+            path="/dashboard"
+            element={
+              <PermissionRoute path="/dashboard">
+                <Dashboard />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/billing"
+            element={
+              <PermissionRoute path="/billing">
+                <Billing />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/products"
+            element={
+              <PermissionRoute path="/products">
+                <Products />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/inventory"
+            element={
+              <PermissionRoute path="/inventory">
+                <Inventory />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/sales"
+            element={
+              <PermissionRoute path="/sales">
+                <Sales />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/customers"
+            element={
+              <PermissionRoute path="/customers">
+                <Customers />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/expenses"
+            element={
+              <PermissionRoute path="/expenses">
+                <Expenses />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/settings"
+            element={
+              <PermissionRoute path="/settings">
+                <Settings />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="/profile"
+            element={
+              <PermissionRoute path="/profile">
+                <ProfilePlaceholder />
+              </PermissionRoute>
+            }
+          />
+
+          <Route
+            path="*"
+            element={<NotFound />}
+          />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
+
+export default AppRoutes;
+ 
+========== frontend\src\locales\i18n.js ========== 
+
+import i18n from "i18next";
+import { initReactI18next } from "react-i18next";
+
+import en from "./en.json";
+import hi from "./hi.json";
+
+const savedLanguage = localStorage.getItem("apnastore_language");
+
+const defaultLanguage = ["en", "hi"].includes(savedLanguage)
+  ? savedLanguage
+  : "en";
+
+i18n.use(initReactI18next).init({
+  resources: {
+    en: {
+      translation: en,
+    },
+
+    hi: {
+      translation: hi,
+    },
+  },
+
+  lng: defaultLanguage,
+
+  fallbackLng: "en",
+
+  supportedLngs: ["en", "hi"],
+
+  interpolation: {
+    escapeValue: false,
+  },
+});
+
+document.documentElement.lang = defaultLanguage;
+
+i18n.on("languageChanged", (language) => {
+  localStorage.setItem("apnastore_language", language);
+  document.documentElement.lang = language;
+});
+
+export default i18n;
+ 
+========== frontend\src\locales\en.json ========== 
+{
+    "common": {
+        "appName": "ApnaStore",
+        "tagline": "Smart Billing. Simple Management.",
+        "welcome": "Welcome to ApnaStore",
+        "description": "Your smart store management companion.",
+        "search": "Search",
+        "add": "Add",
+        "edit": "Edit",
+        "delete": "Delete",
+        "save": "Save",
+        "cancel": "Cancel",
+        "confirm": "Confirm",
+        "back": "Back",
+        "loading": "Loading...",
+        "success": "Success",
+        "error": "Something went wrong",
+        "language": "Language",
+        "total": "Total",
+        "quantity": "Quantity",
+        "price": "Price",
+        "amount": "Amount",
+        "weight": "Weight",
+        "underDevelopment": "This module is under development.",
+        "pageNotFound": "Page not found",
+        "goHome": "Go to Home",
+        "login": "Login",
+        "continueToDashboard": "Continue to Dashboard"
+    },
+    "navigation": {
+        "home": "Home",
+        "dashboard": "Dashboard",
+        "billing": "New Bill",
+        "products": "Products",
+        "inventory": "Inventory",
+        "sales": "Sales History",
+        "customers": "Customer Khata",
+        "expenses": "Expenses",
+        "settings": "Settings",
+        "more": "More",
+        "logout": "Logout",
+        "storeManagement": "Store Management",
+        "storeOwner": "Store Owner",
+        "administrator": "Administrator",
+        "openMenu": "Open Menu",
+        "closeMenu": "Close Menu",
+        "hideSidebar": "Hide Sidebar",
+        "showSidebar": "Show Sidebar",
+        "khata": "Khata",
+        "mobileNavigation": "Mobile Navigation"
+    },
+    "header": {
+        "online": "Online",
+        "offline": "Offline",
+        "syncing": "Synchronizing",
+        "synced": "All changes synced",
+        "pendingSync": "{{count}} pending changes",
+        "syncError": "Synchronization failed",
+        "syncNotReady": "Cloud sync not configured",
+        "profile": "Profile",
+        "accountSettings": "Account Settings",
+        "manageStore": "Manage Store",
+        "logout": "Logout",
+        "guest": "Guest",
+        "staff": "Staff",
+        "owner": "Store Owner"
+    },
+    "dashboard": {
+        "todaySales": "Today's Sales",
+        "totalBills": "Total Bills",
+        "totalProducts": "Total Products",
+        "lowStock": "Low Stock",
+        "totalProfit": "Total Profit",
+        "quickActions": "Quick Actions",
+        "recentTransactions": "Recent Transactions",
+        "categories": "Categories",
+        "overview": "Store Overview",
+        "storeOverview": "Store overview",
+        "overviewLabel": "Your store at a glance",
+        "overviewDescription": "Manage your business, effortlessly.",
+        "todayPerformance": "Today's performance",
+        "billsToday": "Bills today",
+        "recentSales": "Recent sales",
+        "viewAll": "View all",
+        "noSales": "No sales yet",
+        "noSalesDescription": "Your completed bills will appear here.",
+        "billNumber": "Bill number",
+        "paymentMethod": "Payment method",
+        "saleAmount": "Amount",
+        "salesDate": "Date",
+        "manageProducts": "Products",
+        "manageInventory": "Inventory",
+        "customerKhata": "Khata",
+        "manageExpenses": "Expenses",
+        "dataNotConnected": "Live store data is not connected yet."
+    },
+    "billing": {
+        "newBill": "New Bill",
+        "currentBill": "Current Bill",
+        "generateBill": "Generate Bill",
+        "searchProducts": "Search products...",
+        "addToBill": "Add to Bill",
+        "sellByWeight": "Sell by Weight",
+        "sellByAmount": "Sell by Amount",
+        "sellByQuantity": "Sell by Quantity",
+        "subtotal": "Subtotal",
+        "discount": "Discount",
+        "totalPayable": "Total Payable",
+        "cash": "Cash",
+        "upi": "UPI",
+        "credit": "Credit",
+        "downloadReceipt": "Download Receipt",
+        "shareReceipt": "Share Receipt",
+        "billSuccess": "Bill generated successfully",
+        "emptyCart": "No products added yet"
+    },
+    "products": {
+        "title": "Products",
+        "addProduct": "Add Product",
+        "editProduct": "Edit Product",
+        "productName": "Product Name",
+        "category": "Category",
+        "sellingPrice": "Selling Price",
+        "purchasePrice": "Purchase Price",
+        "stock": "Available Stock",
+        "unit": "Unit",
+        "barcode": "Barcode",
+        "productImage": "Product Image"
+    },
+    "units": {
+        "kg": "Kilogram",
+        "g": "Gram",
+        "l": "Litre",
+        "ml": "Millilitre",
+        "pcs": "Pieces",
+        "packet": "Packet"
+    },
+    "categories": {
+        "all": "All",
+        "grains": "Grains",
+        "pulses": "Pulses",
+        "oil": "Oil",
+        "spices": "Spices",
+        "snacks": "Snacks",
+        "biscuits": "Biscuits",
+        "soap": "Soap",
+        "personalCare": "Personal Care",
+        "household": "Household",
+        "beverages": "Beverages",
+        "other": "Other"
+    }
+} 
+========== frontend\src\locales\hi.json ========== 
+{
+    "common": {
+        "appName": "ApnaStore",
+        "tagline": "स्मार्ट बिलिंग, आसान प्रबंधन।",
+        "welcome": "अपना स्टोर में आपका स्वागत है",
+        "description": "आपकी दुकान के प्रबंधन का स्मार्ट साथी।",
+        "search": "खोजें",
+        "add": "जोड़ें",
+        "edit": "बदलें",
+        "delete": "हटाएं",
+        "save": "सेव करें",
+        "cancel": "रद्द करें",
+        "confirm": "पुष्टि करें",
+        "back": "वापस",
+        "loading": "लोड हो रहा है...",
+        "success": "सफल",
+        "error": "कुछ गलत हो गया",
+        "language": "भाषा",
+        "total": "कुल",
+        "quantity": "मात्रा",
+        "price": "कीमत",
+        "amount": "राशि",
+        "weight": "वजन",
+        "underDevelopment": "इस सुविधा पर काम चल रहा है।",
+        "pageNotFound": "पेज नहीं मिला",
+        "goHome": "होम पर जाएं",
+        "login": "लॉग इन",
+        "continueToDashboard": "डैशबोर्ड पर जाएं"
+    },
+    "navigation": {
+        "home": "होम",
+        "dashboard": "डैशबोर्ड",
+        "billing": "नया बिल",
+        "products": "उत्पाद",
+        "inventory": "स्टॉक",
+        "sales": "बिक्री का रिकॉर्ड",
+        "customers": "उधार खाता",
+        "expenses": "खर्चे",
+        "settings": "सेटिंग्स",
+        "more": "और विकल्प",
+        "logout": "लॉग आउट",
+        "storeManagement": "दुकान प्रबंधन",
+        "storeOwner": "दुकान मालिक",
+        "administrator": "प्रबंधक",
+        "openMenu": "मेनू खोलें",
+        "closeMenu": "मेनू बंद करें",
+        "hideSidebar": "साइडबार छिपाएं",
+        "showSidebar": "साइडबार दिखाएं",
+        "khata": "उधार",
+        "mobileNavigation": "मोबाइल नेविगेशन"
+    },
+    "header": {
+        "online": "ऑनलाइन",
+        "offline": "ऑफलाइन",
+        "syncing": "डेटा सिंक हो रहा है",
+        "synced": "सभी बदलाव सिंक हो गए",
+        "pendingSync": "{{count}} बदलाव बाकी हैं",
+        "syncError": "डेटा सिंक नहीं हो पाया",
+        "syncNotReady": "क्लाउड सिंक अभी उपलब्ध नहीं है",
+        "profile": "प्रोफाइल",
+        "accountSettings": "खाता सेटिंग्स",
+        "manageStore": "दुकान प्रबंधन",
+        "logout": "लॉग आउट",
+        "guest": "अतिथि",
+        "staff": "कर्मचारी",
+        "owner": "दुकान मालिक"
+    },
+    "dashboard": {
+        "todaySales": "आज की बिक्री",
+        "totalBills": "कुल बिल",
+        "totalProducts": "कुल उत्पाद",
+        "lowStock": "कम स्टॉक",
+        "totalProfit": "कुल मुनाफा",
+        "quickActions": "त्वरित विकल्प",
+        "recentTransactions": "हाल के लेनदेन",
+        "categories": "श्रेणियाँ",
+        "overview": "दुकान की जानकारी",
+        "storeOverview": "दुकान का विवरण",
+        "overviewLabel": "आपकी दुकान एक नज़र में",
+        "overviewDescription": "अपनी दुकान को आसानी से संभालें।",
+        "todayPerformance": "आज का कारोबार",
+        "billsToday": "आज के बिल",
+        "recentSales": "हाल की बिक्री",
+        "viewAll": "सभी देखें",
+        "noSales": "अभी कोई बिक्री नहीं हुई",
+        "noSalesDescription": "आपके पूरे हुए बिल यहां दिखाई देंगे।",
+        "billNumber": "बिल नंबर",
+        "paymentMethod": "भुगतान का तरीका",
+        "saleAmount": "राशि",
+        "salesDate": "तारीख",
+        "manageProducts": "उत्पाद",
+        "manageInventory": "स्टॉक",
+        "customerKhata": "उधार खाता",
+        "manageExpenses": "खर्चे",
+        "dataNotConnected": "दुकान का लाइव डेटा अभी जुड़ा नहीं है।"
+    },
+    "billing": {
+        "newBill": "नया बिल",
+        "currentBill": "वर्तमान बिल",
+        "generateBill": "बिल बनाएं",
+        "searchProducts": "सामान खोजें...",
+        "addToBill": "बिल में जोड़ें",
+        "sellByWeight": "वजन के अनुसार",
+        "sellByAmount": "रुपये के अनुसार",
+        "sellByQuantity": "संख्या के अनुसार",
+        "subtotal": "उप-योग",
+        "discount": "छूट",
+        "totalPayable": "कुल देय राशि",
+        "cash": "नकद",
+        "upi": "यूपीआई",
+        "credit": "उधार",
+        "downloadReceipt": "बिल डाउनलोड करें",
+        "shareReceipt": "बिल शेयर करें",
+        "billSuccess": "बिल सफलतापूर्वक बन गया",
+        "emptyCart": "अभी कोई सामान नहीं जोड़ा गया"
+    },
+    "products": {
+        "title": "उत्पाद",
+        "addProduct": "नया सामान जोड़ें",
+        "editProduct": "सामान में बदलाव करें",
+        "productName": "सामान का नाम",
+        "category": "श्रेणी",
+        "sellingPrice": "बिक्री मूल्य",
+        "purchasePrice": "खरीद मूल्य",
+        "stock": "उपलब्ध स्टॉक",
+        "unit": "इकाई",
+        "barcode": "बारकोड",
+        "productImage": "सामान की फोटो"
+    },
+    "units": {
+        "kg": "किलोग्राम",
+        "g": "ग्राम",
+        "l": "लीटर",
+        "ml": "मिलीलीटर",
+        "pcs": "नग",
+        "packet": "पैकेट"
+    },
+    "categories": {
+        "all": "सभी",
+        "grains": "अनाज",
+        "pulses": "दालें",
+        "oil": "तेल",
+        "spices": "मसाले",
+        "snacks": "नमकीन",
+        "biscuits": "बिस्कुट",
+        "soap": "साबुन",
+        "personalCare": "व्यक्तिगत देखभाल",
+        "household": "घरेलू सामान",
+        "beverages": "पेय पदार्थ",
+        "other": "अन्य"
+    }
+} 
+========== backend\src\validators\profileValidator.js ========== 
+
+import ApiError from "../utils/ApiError.js";
+import { LANGUAGES } from "../utils/constants.js";
+
+const EDITABLE_FIELDS = Object.freeze([
+  "name",
+  "email",
+  "phone",
+  "preferredLanguage",
+]);
+
+export const validateUpdateProfile = (req, res, next) => {
+  const data = req.body;
+
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data)
+  ) {
+    return next(
+      new ApiError(400, "Invalid profile update data")
+    );
+  }
+
+  const fields = Object.keys(data);
+
+  if (fields.length === 0) {
+    return next(
+      new ApiError(400, "At least one profile field is required")
+    );
+  }
+
+  if (
+    fields.some(
+      (field) => !EDITABLE_FIELDS.includes(field)
+    )
+  ) {
+    return next(
+      new ApiError(
+        400,
+        "One or more profile fields cannot be updated"
+      )
+    );
+  }
+
+  const updates = {};
+
+  // Name
+  if (Object.hasOwn(data, "name")) {
+    if (
+      typeof data.name !== "string" ||
+      data.name.trim().length === 0 ||
+      data.name.trim().length > 100
+    ) {
+      return next(
+        new ApiError(
+          400,
+          "Name must contain 1 to 100 characters"
+        )
+      );
+    }
+
+    updates.name = data.name.trim();
+  }
+
+  // Email
+  if (Object.hasOwn(data, "email")) {
+    if (typeof data.email !== "string") {
+      return next(
+        new ApiError(400, "Invalid email address")
+      );
+    }
+
+    const email = data.email.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (
+      email.length > 254 ||
+      (email !== "" && !emailRegex.test(email))
+    ) {
+      return next(
+        new ApiError(400, "Invalid email address")
+      );
+    }
+
+    updates.email = email;
+  }
+
+  // Phone
+  if (Object.hasOwn(data, "phone")) {
+    if (typeof data.phone !== "string") {
+      return next(
+        new ApiError(400, "Invalid phone number")
+      );
+    }
+
+    const phone = data.phone
+      .trim()
+      .replace(/[\s-]/g, "")
+      .replace(/^\+91/, "");
+
+    if (
+      phone !== "" &&
+      !/^[6-9]\d{9}$/.test(phone)
+    ) {
+      return next(
+        new ApiError(
+          400,
+          "Enter a valid Indian mobile number"
+        )
+      );
+    }
+
+    updates.phone = phone;
+  }
+
+  // Preferred language
+  if (Object.hasOwn(data, "preferredLanguage")) {
+    if (
+      !Object.values(LANGUAGES).includes(
+        data.preferredLanguage
+      )
+    ) {
+      return next(
+        new ApiError(
+          400,
+          "Preferred language must be en or hi"
+        )
+      );
+    }
+
+    updates.preferredLanguage =
+      data.preferredLanguage;
+  }
+
+  req.body = updates;
+
+  next();
+};
+ 
+========== backend\src\validators\passwordValidator.js ========== 
+
+import ApiError from "../utils/ApiError.js";
+
+export const validateChangePassword = (req, res, next) => {
+  const data = req.body;
+
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data)
+  ) {
+    return next(
+      new ApiError(400, "Invalid password change data")
+    );
+  }
+
+  const fields = Object.keys(data);
+
+  if (
+    fields.length !== 2 ||
+    !Object.hasOwn(data, "currentPassword") ||
+    !Object.hasOwn(data, "newPassword")
+  ) {
+    return next(
+      new ApiError(
+        400,
+        "Current password and new password are required"
+      )
+    );
+  }
+
+  const { currentPassword, newPassword } = data;
+
+  if (
+    typeof currentPassword !== "string" ||
+    currentPassword.length === 0 ||
+    Buffer.byteLength(currentPassword, "utf8") > 72
+  ) {
+    return next(
+      new ApiError(400, "Invalid current password")
+    );
+  }
+
+  if (
+    typeof newPassword !== "string" ||
+    newPassword.length < 12 ||
+    newPassword.trim().length === 0 ||
+    Buffer.byteLength(newPassword, "utf8") > 72
+  ) {
+    return next(
+      new ApiError(
+        400,
+        "New password must contain at least 12 characters and must not exceed 72 bytes"
+      )
+    );
+  }
+
+  if (currentPassword === newPassword) {
+    return next(
+      new ApiError(
+        400,
+        "New password must differ from current password"
+      )
+    );
+  }
+
+  req.body = {
+    currentPassword,
+    newPassword,
+  };
+
+  next();
+};
+ 
+========== backend\src\services\profileService.js ========== 
+
+import User from "../models/User.js";
+import ApiError from "../utils/ApiError.js";
+import { USER_STATUS } from "../utils/constants.js";
+
+const PROFILE_FIELDS = Object.freeze([
+  "name",
+  "email",
+  "phone",
+  "preferredLanguage",
+]);
+
+const SAFE_USER_FIELDS = [
+  "_id",
+  "storeId",
+  "name",
+  "username",
+  "email",
+  "phone",
+  "role",
+  "status",
+  "permissions",
+  "preferredLanguage",
+  "lastLoginAt",
+  "createdAt",
+  "updatedAt",
+].join(" ");
+
+export const updateUserProfile = async (
+  authenticatedUser,
+  profileData
+) => {
+  if (
+    !authenticatedUser?._id ||
+    !authenticatedUser?.storeId
+  ) {
+    throw new ApiError(
+      401,
+      "Authentication required"
+    );
+  }
+
+  const updates = {};
+
+  for (const field of PROFILE_FIELDS) {
+    if (Object.hasOwn(profileData, field)) {
+      updates[field] = profileData[field];
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    throw new ApiError(
+      400,
+      "No valid profile fields provided"
+    );
+  }
+
+  const tokenVersion =
+    authenticatedUser.tokenVersion ?? 0;
+
+  const user = await User.findOneAndUpdate(
+    {
+      _id: authenticatedUser._id,
+      storeId: authenticatedUser.storeId,
+      status: USER_STATUS.ACTIVE,
+
+      ...(tokenVersion === 0
+        ? {
+            $or: [
+              { tokenVersion: 0 },
+              { tokenVersion: { $exists: false } },
+            ],
+          }
+        : { tokenVersion }),
+    },
+    {
+      $set: updates,
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  )
+    .select(SAFE_USER_FIELDS)
+    .lean();
+
+  if (!user) {
+    throw new ApiError(
+      401,
+      "Account unavailable or session invalidated"
+    );
+  }
+
+  return user;
+};
+ 
+========== backend\src\services\passwordService.js ========== 
+
+import bcrypt from "bcryptjs";
+
+import User from "../models/User.js";
+import ApiError from "../utils/ApiError.js";
+import { USER_STATUS } from "../utils/constants.js";
+
+export const changeUserPassword = async (
+  authenticatedUser,
+  passwordData
+) => {
+  if (
+    !authenticatedUser?._id ||
+    !authenticatedUser?.storeId
+  ) {
+    throw new ApiError(401, "Authentication required");
+  }
+
+  const { currentPassword, newPassword } = passwordData;
+
+  if (
+    typeof currentPassword !== "string" ||
+    currentPassword.length === 0 ||
+    Buffer.byteLength(currentPassword, "utf8") > 72 ||
+    typeof newPassword !== "string" ||
+    newPassword.length < 12 ||
+    newPassword.trim().length === 0 ||
+    Buffer.byteLength(newPassword, "utf8") > 72
+  ) {
+    throw new ApiError(400, "Invalid password data");
+  }
+
+  const tokenVersion = authenticatedUser.tokenVersion ?? 0;
+
+  const filter = {
+    _id: authenticatedUser._id,
+    storeId: authenticatedUser.storeId,
+    status: USER_STATUS.ACTIVE,
+    ...(tokenVersion === 0
+      ? {
+          $or: [
+            { tokenVersion: 0 },
+            { tokenVersion: { $exists: false } },
+          ],
+        }
+      : { tokenVersion }),
+  };
+
+  const user = await User.findOne(filter)
+    .select("+password tokenVersion");
+
+  if (!user) {
+    throw new ApiError(
+      401,
+      "Account unavailable or session invalidated"
+    );
+  }
+
+  const isCurrentPasswordValid = await bcrypt.compare(
+    currentPassword,
+    user.password
+  );
+
+  if (!isCurrentPasswordValid) {
+    throw new ApiError(
+      400,
+      "Current password is incorrect"
+    );
+  }
+
+  const isSamePassword = await bcrypt.compare(
+    newPassword,
+    user.password
+  );
+
+  if (isSamePassword) {
+    throw new ApiError(
+      400,
+      "New password must differ from current password"
+    );
+  }
+
+  const saltRounds = Number(
+    process.env.BCRYPT_SALT_ROUNDS || 12
+  );
+
+  const hashedPassword = await bcrypt.hash(
+    newPassword,
+    saltRounds
+  );
+
+  const passwordChangedAt = new Date();
+
+  // Atomic update prevents concurrent password changes
+  const updatedUser = await User.findOneAndUpdate(
+    {
+      ...filter,
+      password: user.password,
+    },
+    {
+      $set: {
+        password: hashedPassword,
+        passwordChangedAt,
+      },
+      $inc: {
+        tokenVersion: 1,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  )
+    .select("_id passwordChangedAt")
+    .lean();
+
+  if (!updatedUser) {
+    throw new ApiError(
+      409,
+      "Account changed during this request. Please log in again."
+    );
+  }
+
+  return {
+    passwordChangedAt: updatedUser.passwordChangedAt,
+    requiresLogin: true,
+  };
+};
+ 
+========== backend\src\services\sessionService.js ========== 
+
+import User from "../models/User.js";
+import ApiError from "../utils/ApiError.js";
+import { USER_STATUS } from "../utils/constants.js";
+
+export const invalidateAllSessions = async (
+  authenticatedUser
+) => {
+  if (
+    !authenticatedUser?._id ||
+    !authenticatedUser?.storeId
+  ) {
+    throw new ApiError(
+      401,
+      "Authentication required"
+    );
+  }
+
+  const tokenVersion =
+    authenticatedUser.tokenVersion ?? 0;
+
+  const filter = {
+    _id: authenticatedUser._id,
+    storeId: authenticatedUser.storeId,
+    status: USER_STATUS.ACTIVE,
+
+    ...(tokenVersion === 0
+      ? {
+          $or: [
+            { tokenVersion: 0 },
+            { tokenVersion: { $exists: false } },
+          ],
+        }
+      : { tokenVersion }),
+  };
+
+  const updatedUser = await User.findOneAndUpdate(
+    filter,
+    {
+      $inc: {
+        tokenVersion: 1,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
+  )
+    .select("_id")
+    .lean();
+
+  if (!updatedUser) {
+    throw new ApiError(
+      401,
+      "Account unavailable or session already invalidated"
+    );
+  }
+
+  return {
+    sessionsInvalidated: true,
+    requiresLogin: true,
+  };
+};

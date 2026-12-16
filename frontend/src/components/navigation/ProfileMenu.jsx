@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 
 import {
@@ -15,9 +14,18 @@ import {
 
 import PersonRoundedIcon from "@mui/icons-material/PersonRounded";
 import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
-import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
-import StorefrontRoundedIcon from "@mui/icons-material/StorefrontRounded";
 
+import StorefrontRoundedIcon from "@mui/icons-material/StorefrontRounded";
+import { useDispatch } from "react-redux";
+
+import LogoutRoundedIcon from
+  "@mui/icons-material/LogoutRounded";
+
+import usePermissions from "../../hooks/usePermissions";
+
+import { ACTIONS } from "../../config/permissionConfig";
+
+import { logoutUser } from "../../features/auth/authThunks";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -25,7 +33,9 @@ import { useTranslation } from "react-i18next";
 function ProfileMenu() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
+  const { can } = usePermissions();
   const [anchorEl, setAnchorEl] = useState(null);
 
   const user = useSelector(
@@ -37,12 +47,12 @@ function ProfileMenu() {
   const displayName =
     user?.name || t("header.guest");
 
-  const roleLabel =
-    user?.role === "owner"
-      ? t("header.owner")
-      : user?.role === "staff"
-        ? t("header.staff")
-        : user?.role || t("header.guest");
+  const roleLabel = t(`header.${user?.role}`, {
+    defaultValue:
+      user?.role === "manager"
+        ? "Manager"
+        : user?.role || t("header.guest"),
+  });
 
   const handleOpen = (event) => {
     setAnchorEl(event.currentTarget);
@@ -55,6 +65,16 @@ function ProfileMenu() {
   const handleSettings = () => {
     handleClose();
     navigate("/settings");
+  };
+  const handleProfile = () => {
+    handleClose();
+    navigate("/profile");
+  };
+
+  const handleLogout = () => {
+    handleClose();
+    dispatch(logoutUser());
+    navigate("/login", { replace: true });
   };
 
   return (
@@ -76,10 +96,12 @@ function ProfileMenu() {
       >
         <Stack
           direction="row"
-          alignItems="center"
+          sx={{ alignItems: "center" }}
           spacing={1}
         >
           <Avatar
+            src={user?.profilePicture || undefined}
+            alt={user?.name || ""}
             sx={{
               width: { xs: 34, sm: 40 },
               height: { xs: 34, sm: 40 },
@@ -183,20 +205,40 @@ function ProfileMenu() {
 
         <Divider />
 
-        <MenuItem onClick={handleSettings}>
+        <MenuItem onClick={handleProfile}>
           <ListItemIcon>
-            <SettingsRoundedIcon fontSize="small" />
+            <PersonRoundedIcon fontSize="small" />
           </ListItemIcon>
 
           {t("header.accountSettings")}
         </MenuItem>
 
-        <MenuItem onClick={handleSettings}>
+        {can(ACTIONS.MANAGE_SETTINGS) && (
+          <MenuItem onClick={handleSettings}>
+            <ListItemIcon>
+              <StorefrontRoundedIcon fontSize="small" />
+            </ListItemIcon>
+
+            {t("header.manageStore")}
+          </MenuItem>
+        )}
+
+        <Divider />
+
+        <MenuItem
+          onClick={handleLogout}
+          sx={{ color: "error.main" }}
+        >
           <ListItemIcon>
-            <StorefrontRoundedIcon fontSize="small" />
+            <LogoutRoundedIcon
+              fontSize="small"
+              sx={{ color: "error.main" }}
+            />
           </ListItemIcon>
 
-          {t("header.manageStore")}
+          {t("common.logout", {
+            defaultValue: "Logout",
+          })}
         </MenuItem>
       </Menu>
     </>

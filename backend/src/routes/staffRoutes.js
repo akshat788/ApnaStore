@@ -6,8 +6,12 @@ import {
 } from "../middleware/authMiddleware.js";
 
 import {
-  ownerOnly,
-} from "../middleware/authorizeMiddleware.js";
+  requireAction,
+} from "../middleware/permissionMiddleware.js";
+
+import {
+  ACTIONS,
+} from "../config/permissionConfig.js";
 
 import {
   validateCreateStaff,
@@ -41,8 +45,11 @@ import {
 
 const router = Router();
 
-// All staff management routes are owner-only
-router.use(protect, ownerOnly);
+// All staff management routes require owner access
+router.use(
+  protect,
+  requireAction(ACTIONS.MANAGE_STAFF)
+);
 
 // Create staff account
 router.post(
@@ -51,21 +58,21 @@ router.post(
   createStaff
 );
 
-// Retrieve staff accounts
+// List staff accounts
 router.get(
   "/",
   validateStaffQuery,
   getStaff
 );
 
-// Retrieve individual staff account
+// Retrieve staff account
 router.get(
   "/:id",
   validateStaffId,
   getStaffById
 );
 
-// Update staff details and permissions
+// Update staff account
 router.patch(
   "/:id",
   validateStaffId,
@@ -73,7 +80,7 @@ router.patch(
   updateStaff
 );
 
-// Activate or deactivate staff account
+// Activate or deactivate account
 router.patch(
   "/:id/status",
   validateStaffId,
